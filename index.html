@@ -129,8 +129,9 @@ const REFRESCO_MS = 60 * 1000;
 const MIN_ACTIVO = 3;        // minutos sin dato para pasar a "Atrasado"
 const HORAS_INACTIVO = 2;    // horas sin dato para pasar a "Inactivo"
 const HUECO_MIN = 3;         // más de 3 min entre filas = corte en el gráfico
-// Sin fix de GPS (y sin posición anterior) se muestra aquí, marcado como aproximado.
-const UBICACION_LAB = { lat: -35.4036, lon: -71.6307, nombre: "Laboratorio UTalca (aprox.)" };
+// Sin fix de GPS (y sin posición anterior) se muestra aquí. Base de HP44: mediana de 943
+// lecturas GPS detenido en "Copia de HIRI PRO 44 - Mediciones" (11-12 y 12-12-2026).
+const UBICACION_LAB = { lat: -35.442459, lon: -71.686066, nombre: "la base del equipo" };
 const TZ = "America/Santiago";
 // Columnas que se leen (nombre en la fila de títulos de la hoja)
 const COLS = ["fecha_utc", "pm1_media", "pm1_mediana", "pm25_media", "pm25_mediana",

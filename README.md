@@ -38,7 +38,7 @@ Si falta el mes actual, el dashboard muestra un aviso amarillo.
 
 | Constante | Qué hace |
 |---|---|
-| `UBICACION_LAB` | Dónde se muestra el equipo si nunca tuvo fix de GPS. |
+| `UBICACION_LAB` | Base del equipo (se muestra si no hay fix de GPS en el periodo cargado). |
 | `MIN_ACTIVO` / `HORAS_INACTIVO` | Umbrales de "Atrasado" e "Inactivo". |
 | `REFRESCO_MS` | Cada cuánto se consulta la hoja (60 s). |
 
