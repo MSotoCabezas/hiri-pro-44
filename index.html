@@ -202,7 +202,8 @@
     <div class="tabla-scroll" id="tabla-calidad"></div>
     <div class="nota">
       <b>Ceros</b>: el firmware antiguo envía 0 cuando el sensor no entrega lectura, así que un 0 puede ser un dato faltante.
-      <b>Valor pegado</b>: tramos de 10 o más minutos seguidos con exactamente el mismo valor (sensor congelado).
+      <b>Valor pegado</b>: tramos de 30 o más filas seguidas con exactamente el mismo valor distinto de 0 (sensor congelado;
+      con aire limpio es normal que el sensor repita el mismo entero varios minutos).
       <b>Atípicos</b>: valores sobre Q3 + 3×IQR de su propio equipo. <b>Orden PM</b>: filas donde PM1 &gt; PM2.5 o PM2.5 &gt; PM10
       (físicamente imposible). <b>Intervalo</b>: tiempo entre filas consecutivas (ideal 60 s).
     </div>
@@ -232,7 +233,7 @@
   </section>
 
   <section class="card">
-    <h2>Completitud por hora (% de minutos con dato)</h2>
+    <h2>Completitud por hora (% de minutos con PM2.5 válido)</h2>
     <div id="g-comp" class="g"></div>
   </section>
   <section class="card">
@@ -384,7 +385,7 @@ function mostrarAvisos(idAviso, claves) {
   const avisos = [];
   const mesActual = isoChile(Date.now()).slice(0, 7);
   if (!HOJAS[mesActual]) avisos.push(`Falta el ID de la hoja de <b>${mesActual}</b> en la configuración (HOJAS).`);
-  for (const c of claves) if (errores[c].length) avisos.push("No se pudo leer: " + errores[c].join(" · "));
+  for (const c of claves) if (errores[c].length) avisos.push("No se pudo leer: " + esc(errores[c].join(" · ")));
   $(idAviso).innerHTML = avisos.join("<br>");
   $(idAviso).style.display = avisos.length ? "block" : "none";
 }
@@ -417,14 +418,23 @@ function pintarEstado(clave) {
   $("ultima").textContent = "Última medición: " + (u ? fmtHora.format(new Date(u.ms)) : "—");
   return e.color;
 }
+function ultimoValido(todas) {   // fila más reciente con PM2.5; los demás datos, su último valor no vacío
+  const u = {};
+  for (let i = todas.length - 1; i >= 0 && i >= todas.length - 30; i--) {
+    for (const [k, v] of Object.entries(todas[i])) if (u[k] === undefined && v != null) u[k] = v;
+  }
+  const conPM = [...todas].reverse().find(r => r.pm25 != null);
+  return todas.length ? { ...u, ...(conPM || {}), msPM: conPM?.ms } : null;
+}
 function pintarKpis(clave, u) {
   const eq = EQUIPOS[clave], inst = eq.tipo === "instantaneo";
   const det = (v) => inst ? "µg/m³ · lectura instantánea" : `µg/m³ · mediana ${f(v, 1)}`;
   $("k-pm25").innerHTML = `${f(u?.pm25)}<small> µg/m³</small>`;
   const cat = categoria(u?.pm25);
   $("k-cat").innerHTML = cat ? `<span class="cat" style="background:${cat[1]}">${cat[0]}</span>` : "";
-  $("k-pm25-det").textContent = inst ? "lectura instantánea (firmware antiguo)"
-    : `media del minuto · mediana ${f(u?.pm25_med, 1)}${u?.pm25_corr != null ? " · corregido " + f(u.pm25_corr, 1) : ""}`;
+  const atraso = u?.msPM && Date.now() - u.msPM > MIN_ACTIVO * 60000 ? ` · dato de las ${fmtHora.format(new Date(u.msPM)).split(" ").pop()}` : "";
+  $("k-pm25-det").textContent = (inst ? "lectura instantánea (firmware antiguo)"
+    : `media del minuto · mediana ${f(u?.pm25_med, 1)}${u?.pm25_corr != null ? " · corregido " + f(u.pm25_corr, 1) : ""}`) + atraso;
   $("k-pm10").textContent = f(u?.pm10); $("k-pm10-det").textContent = det(u?.pm10_med);
   $("k-pm1").textContent = f(u?.pm1);   $("k-pm1-det").textContent = det(u?.pm1_med);
   $("k-temp").innerHTML = u?.temp == null ? "—" : `${f(u.temp, 1)}<small> °C</small>`;
@@ -444,9 +454,13 @@ function serie(filas, campo, huecoMin = HUECO_MIN) {   // inserta null en los hu
   return { x, y };
 }
 const cfgPlot = { displayModeBar: false, responsive: true };
-const bandasPM = () => [[0, 12, "#2ca25f"], [12, 35, "#e6c200"], [35, 55, "#f07c00"], [55, 1000, "#d73027"]]
-  .map(([a, b, c]) => ({ type: "rect", xref: "paper", x0: 0, x1: 1, y0: a, y1: b,
+// Franjas de categoría de fondo, recortadas al máximo del eje (si llegan a 1000 el eje se estira y las líneas se aplastan).
+const bandasPM = ymax => [[0, 12, "#2ca25f"], [12, 35, "#e6c200"], [35, 55, "#f07c00"], [55, Infinity, "#d73027"]]
+  .filter(([a]) => a < ymax)
+  .map(([a, b, c]) => ({ type: "rect", xref: "paper", x0: 0, x1: 1, y0: a, y1: Math.min(b, ymax),
     fillcolor: c, opacity: 0.07, line: { width: 0 }, layer: "below" }));
+const maxDe = arrs => { let m = -Infinity; for (const a of arrs) for (const v of a) if (v != null && v > m) m = v; return m; };
+const esc = t => String(t).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 
 function pintarGraficos(clave, todas) {
   const eq = EQUIPOS[clave], desde = Date.now() - rangoH * 3600e3;
@@ -456,10 +470,10 @@ function pintarGraficos(clave, todas) {
     type: "scatter", mode: "lines", line: { color: "#1d2330", width: 1.3 }, connectgaps: false }];
   if (eq.cols.pm25_med) trazas.push({ ...serie(d, "pm25_med"), name: "Mediana del minuto", type: "scatter", mode: "lines",
     line: { color: eq.color, width: 1.3 }, connectgaps: false });
-  const ymax = Math.max(20, ...d.map(r => r.pm25 || 0)) * 1.1;
+  const ymax = Math.max(20, maxDe(trazas.map(t => t.y))) * 1.1;
   Plotly.react("grafico-pm", trazas, {
-    margin: { t: 6, b: 30, l: 40, r: 10 }, shapes: bandasPM(),
-    xaxis: { type: "date", range: rangoX }, yaxis: { range: [0, ymax] },
+    margin: { t: 6, b: 30, l: 40, r: 10 }, shapes: bandasPM(ymax),
+    xaxis: { type: "date", range: rangoX }, yaxis: { range: [-ymax * 0.03, ymax], zeroline: false },
     legend: { orientation: "h", y: 1.12, x: 0 }, hovermode: "x unified",
   }, cfgPlot);
   Plotly.react("grafico-amb", [
@@ -513,7 +527,7 @@ async function refrescarVivo() {
   if (vista !== clave) return;
   mostrarAvisos("aviso", [clave]);
   const todas = ordenadas(clave), color = pintarEstado(clave);
-  pintarKpis(clave, todas[todas.length - 1]);
+  pintarKpis(clave, ultimoValido(todas));
   pintarGraficos(clave, todas);
   pintarMapa(clave, todas, color);
   mapa.resize();
@@ -544,15 +558,17 @@ const VARS = {
   temp: { nombre: "Temperatura", unidad: "°C", dec: 2, tol: () => 1 },
   hum:  { nombre: "Humedad", unidad: "%", dec: 1, tol: () => 5 },
 };
-function campo44(v) {   // qué columna de HP44 se compara según el selector
+let hayCorr = true, hayMed = true;   // se actualiza en cada refresco según los datos de la ventana
+function campo44(v) {   // qué columna de HP44 se compara según el selector (si no hay datos, usa la media)
   const base = $("sel-base").value;
-  if (base === "mediana") return v + "_med";
-  if (base === "corr" && VARS[v].pm) return v + "_corr";
+  if (base === "mediana" && hayMed) return v + "_med";
+  if (base === "corr" && VARS[v].pm && hayCorr) return v + "_corr";
   return v;
 }
 const claveMinuto = r => Math.round(r.ms / 60000);            // HP44: fila ya alineada al minuto
 const claveMinuto30 = r => Math.floor(r.ms / 60000) + 1;      // HP30: lectura instantánea -> fila de HP44 de ese minuto
 
+const PEGADO_MIN = 30;          // filas seguidas con el mismo valor (distinto de 0) para considerar el sensor congelado
 const MARGEN_LLEGADA_MIN = 3;   // los equipos suben su fila con unos minutos de retraso: no contar esos minutos como faltantes
 function ventanaComp() {
   const fin = Date.now() - MARGEN_LLEGADA_MIN * 60000;
@@ -562,7 +578,8 @@ function ventanaComp() {
 function calidad(filas, ini, fin, esInst) {
   const minutosEsperados = Math.max(1, Math.round((fin - ini) / 60000));
   const claves = filas.map(esInst ? claveMinuto30 : claveMinuto);
-  const unicos = [...new Set(claves)].sort((a, b) => a - b);
+  const fn = esInst ? claveMinuto30 : claveMinuto;
+  const unicos = [...new Set(filas.filter(r => r.pm25 != null).map(fn))].sort((a, b) => a - b);
   // huecos (incluye inicio y fin de la ventana)
   const bordes = [Math.round(ini / 60000), ...unicos, Math.round(fin / 60000)];
   let huecos = 0, mayor = 0, perdidos = 0;
@@ -578,8 +595,8 @@ function calidad(filas, ini, fin, esInst) {
   const q1 = cuantil(validos, 0.25), q3 = cuantil(validos, 0.75), lim = q3 + 3 * (q3 - q1);
   let pegados = 0, run = 1;
   for (let i = 1; i <= pm.length; i++) {
-    if (i < pm.length && pm[i] != null && pm[i] === pm[i - 1]) run++;
-    else { if (run >= 10) pegados += run; run = 1; }
+    if (i < pm.length && pm[i] != null && pm[i] !== 0 && pm[i] === pm[i - 1]) run++;
+    else { if (run >= PEGADO_MIN) pegados += run; run = 1; }
   }
   const orden = filas.filter(r => r.pm1 != null && r.pm25 != null && r.pm10 != null && (r.pm1 > r.pm25 || r.pm25 > r.pm10)).length;
   const fueraTH = filas.filter(r => (r.temp != null && (r.temp < -20 || r.temp > 60)) || (r.hum != null && (r.hum < 0 || r.hum > 100))).length;
@@ -588,7 +605,7 @@ function calidad(filas, ini, fin, esInst) {
   return {
     filas: filas.length, minutosEsperados, minutosConDato: unicos.length,
     completitud: Math.min(1, unicos.length / minutosEsperados),
-    duplicados: claves.length - unicos.length, huecos, mayorHueco: mayor, perdidos,
+    duplicados: claves.length - new Set(claves).size, huecos, mayorHueco: mayor, perdidos,
     intMediana: mediana(intervalos), intRegular: intervalos.length ? intervalos.filter(s => s >= 50 && s <= 70).length / intervalos.length : null,
     faltantesPM: pm.filter(v => v == null).length / n, cerosPM: pm.filter(v => v === 0).length / n,
     pegados: pegados / n, atipicos: validos.length > 20 ? validos.filter(v => v > lim).length / n : null,
@@ -639,10 +656,10 @@ function promediar(filas, campo, min) {   // promedios por bloques de "min" minu
   for (const r of filas) {
     if (r[campo] == null) continue;
     const k = Math.floor(r.ms / (min * 60000));
-    if (!g.has(k)) g.set(k, []);
-    g.get(k).push(r[campo]);
+    if (!g.has(k)) g.set(k, { t: [], v: [] });
+    g.get(k).t.push(r.ms); g.get(k).v.push(r[campo]);
   }
-  return [...g.entries()].sort((a, b) => a[0] - b[0]).map(([k, vs]) => ({ ms: (k + 0.5) * min * 60000, v: media(vs) }));
+  return [...g.entries()].sort((a, b) => a[0] - b[0]).map(([, b]) => ({ ms: media(b.t), v: media(b.v) }));
 }
 function serieProm(puntos, min) {
   const x = [], y = []; let prev = null;
@@ -676,12 +693,9 @@ async function refrescarComp() {
   const f30 = ordenadas("hp30").filter(r => r.ms >= ini && r.ms <= fin);
   $("ventana-comp").textContent = `Ventana: ${fmtHora.format(new Date(ini))} → ${fmtHora.format(new Date(fin))}`;
 
-  // estado de cada equipo en la cabecera
-  const e44 = estadoDe(ordenadas("hp44").at(-1)), e30 = estadoDe(ordenadas("hp30").at(-1));
-  $("estado").querySelector(".dot").style.background = e44.color === e30.color ? e44.color : "#e6a100";
-  $("estado").querySelector("span:last-child").textContent = `HP44: ${e44.texto} · HP30: ${e30.texto}`;
-  $("ultima").textContent = "";
+  pintarEstadoComp();
 
+  hayCorr = f44.some(r => r.pm25_corr != null); hayMed = f44.some(r => r.pm25_med != null);
   const q44 = calidad(f44, ini, fin, false), q30 = calidad(f30, ini, fin, true);
   const pares = emparejar(f44, f30, ini, fin);
   const ac = Object.fromEntries(Object.keys(VARS).map(v => [v, acuerdo(pares, v)]));
@@ -693,6 +707,12 @@ async function refrescarComp() {
   pintarGraficosComp(f44, f30, ac, ini, fin);
 }
 
+function pintarEstadoComp() {   // estado de cada equipo en la cabecera
+  const e44 = estadoDe(ordenadas("hp44").at(-1)), e30 = estadoDe(ordenadas("hp30").at(-1));
+  $("estado").querySelector(".dot").style.background = e44.color === e30.color ? e44.color : "#e6a100";
+  $("estado").querySelector("span:last-child").textContent = `HP44: ${e44.texto} · HP30: ${e30.texto}`;
+  $("ultima").textContent = "";
+}
 function pintarDuo(q44, q30, ac, pares) {
   const p = ac.pm25;
   const lado = (eti, v, c) => `<div class="lado"><span class="${c}">${eti}</span><span>${v}</span></div>`;
@@ -700,7 +720,7 @@ function pintarDuo(q44, q30, ac, pares) {
     <div class="card"><h2>Completitud</h2>
       ${lado("HP44", `<b class="${cls(1, q44.completitud, .95, .8)}">${pct(q44.completitud)}</b>`, "c44")}
       ${lado("HP30", `<b class="${cls(1, q30.completitud, .95, .8)}">${pct(q30.completitud)}</b>`, "c30")}
-      <div class="det">minutos con dato / minutos de la ventana</div></div>
+      <div class="det">minutos con PM2.5 válido / minutos de la ventana</div></div>
     <div class="card"><h2>PM2.5 promedio</h2>
       ${lado("HP44", `<b>${f(p.mediaA, 1)}</b> µg/m³`, "c44")}
       ${lado("HP30", `<b>${f(p.mediaB, 1)}</b> µg/m³`, "c30")}
@@ -724,18 +744,19 @@ function pintarTablaAcuerdo(ac) {
       <td class="${cls(1, a.r, .9, .5)}">${f(a.r, 3)}</td><td class="${cls(1, a.rHora, .9, .5)}">${f(a.rHora, 3)}</td>
       <td>${f(a.a, 2)}</td><td>${s(a.b)}</td><td class="${cls(1, a.tol, .8, .5)}">${pct(a.tol, 0)}</td></tr>`;
   };
-  const base = { media: "media", mediana: "mediana", corr: "corregido" }[$("sel-base").value];
+  const sel = $("sel-base").value, cae = (sel === "corr" && !hayCorr) || (sel === "mediana" && !hayMed);
+  const base = cae ? "media" : { media: "media", mediana: "mediana", corr: "corregido" }[sel];
   $("tabla-acuerdo").innerHTML = `<table class="t"><thead><tr><th>Variable</th><th>Pares</th>
     <th class="c44">Media HP44</th><th class="c30">Media HP30</th><th class="c44">Mediana HP44</th><th class="c30">Mediana HP30</th>
     <th>Sesgo</th><th>MAE</th><th>RMSE</th><th>r</th><th>r horario</th><th>Pendiente</th><th>Intercepto</th><th>Dentro de tolerancia</th>
     </tr></thead><tbody>${Object.keys(VARS).map(fila).join("")}</tbody></table>
-    <div class="nota">HP44 comparado con su <b>${base}</b> del minuto${base === "corregido" ? " (solo PM; temperatura y humedad usan la media)" : ""}; HP30 con su lectura instantánea.</div>`;
+    <div class="nota">HP44 comparado con su <b>${base}</b> del minuto${base === "corregido" ? " (solo PM; temperatura y humedad usan la media)" : ""}; HP30 con su lectura instantánea.${cae ? " <b>No hay datos de la opción elegida en esta ventana: se usa la media.</b>" : ""}</div>`;
 }
 
 function pintarTablaCalidad(a, b) {
   const filas = [
     ["sep", "Completitud"],
-    ["Minutos con dato", f(a.minutosConDato) + " / " + f(a.minutosEsperados), f(b.minutosConDato) + " / " + f(b.minutosEsperados)],
+    ["Minutos con PM2.5 válido", f(a.minutosConDato) + " / " + f(a.minutosEsperados), f(b.minutosConDato) + " / " + f(b.minutosEsperados)],
     ["Completitud", pct(a.completitud), pct(b.completitud), a.completitud, b.completitud, true],
     ["Huecos de más de " + HUECO_MIN + " min", f(a.huecos), f(b.huecos), a.huecos, b.huecos, false],
     ["Minutos perdidos en huecos", f(a.perdidos), f(b.perdidos), a.perdidos, b.perdidos, false],
@@ -747,7 +768,7 @@ function pintarTablaCalidad(a, b) {
     ["sep", "Calidad de PM2.5"],
     ["Sin valor (NA)", pct(a.faltantesPM), pct(b.faltantesPM), a.faltantesPM, b.faltantesPM, false],
     ["Valor 0", pct(a.cerosPM), pct(b.cerosPM), a.cerosPM, b.cerosPM, false],
-    ["Valor pegado (≥10 min iguales)", pct(a.pegados), pct(b.pegados), a.pegados, b.pegados, false],
+    ["Valor pegado (≥30 min iguales, sin contar 0)", pct(a.pegados), pct(b.pegados), a.pegados, b.pegados, false],
     ["Atípicos (> Q3 + 3·IQR)", pct(a.atipicos), pct(b.atipicos), a.atipicos, b.atipicos, false],
     ["Orden PM1 ≤ PM2.5 ≤ PM10 no se cumple", pct(a.ordenPM), pct(b.ordenPM), a.ordenPM, b.ordenPM, false],
     ["sep", "Temperatura / humedad y señal"],
@@ -805,15 +826,20 @@ function pintarGraficosComp(f44, f30, ac, ini, fin) {
   $("tit-serie").textContent = `${tit} · series superpuestas` + (prom > 1 ? ` (promedios de ${prom === 60 ? "1 h" : prom + " min"})` : "");
   $("tit-disp").textContent = `Dispersión ${V.nombre}: HP30 vs HP44`;
   const s44 = serieProm(promediar(f44, c44, prom), prom), s30 = serieProm(promediar(f30, v, prom), prom);
+  const ymaxS = V.pm ? Math.max(5, maxDe([s44.y, s30.y])) * 1.15 : null;
   Plotly.react("g-serie", [
-    { ...s44, name: "HP44", type: "scatter", mode: "lines", line: { color: EQUIPOS.hp44.color, width: 1.4 }, connectgaps: false },
-    { ...s30, name: "HP30", type: "scatter", mode: "lines", line: { color: EQUIPOS.hp30.color, width: 1.4 }, connectgaps: false },
-  ], { margin: { t: 6, b: 30, l: 45, r: 10 }, xaxis: { type: "date", range: rangoX }, shapes: V.pm ? bandasPM() : [],
-    yaxis: V.pm ? { rangemode: "tozero" } : {}, legend: { orientation: "h", y: 1.12, x: 0 }, hovermode: "x unified" }, cfgPlot);
+    { ...s44, name: "HP44", type: "scatter", mode: "lines+markers", marker: { size: prom > 1 ? 5 : 3 }, line: { color: EQUIPOS.hp44.color, width: 1.6 }, connectgaps: false },
+    { ...s30, name: "HP30", type: "scatter", mode: "lines+markers", marker: { size: prom > 1 ? 5 : 3 }, line: { color: EQUIPOS.hp30.color, width: 1.6, dash: "solid" }, connectgaps: false },
+  ], { margin: { t: 6, b: 30, l: 45, r: 10 }, xaxis: { type: "date", range: rangoX }, shapes: V.pm ? bandasPM(ymaxS) : [],
+    yaxis: V.pm ? { range: [-ymaxS * 0.03, ymaxS], zeroline: false } : { autorange: true }, legend: { orientation: "h", y: 1.12, x: 0 }, hovermode: "x unified" }, cfgPlot);
 
   // dispersión con 1:1 y recta ajustada
   const todos = [...a.A, ...a.B];
-  const lo = todos.length ? Math.min(0, ...todos) : 0, hi = todos.length ? Math.max(...todos) * 1.05 : 1;
+  let lo = todos.length ? Math.min(...todos) : 0, hi = todos.length ? Math.max(...todos) : 1;
+  if (V.pm) lo = 0;
+  const pad = Math.max((hi - lo) * 0.08, V.pm ? 2 : 0.5);
+  if (!V.pm) lo -= pad;
+  hi += pad;
   const trD = [
     { x: a.A, y: a.B, type: "scatter", mode: "markers", name: "minutos", marker: { size: 5, color: "rgba(29,35,48,.35)" },
       hovertemplate: "HP44 %{x}<br>HP30 %{y}<extra></extra>" },
@@ -841,7 +867,7 @@ function pintarGraficosComp(f44, f30, ac, ini, fin) {
   // completitud por hora
   const horaIni = Math.floor(ini / 3600e3), horaFin = Math.floor(fin / 3600e3);
   const cuenta = (filas, fn) => { const m = new Map(); for (const r of filas) { const k = fn(r); m.set(Math.floor(k / 60), (m.get(Math.floor(k / 60)) || new Set()).add(k)); } return m; };
-  const c4 = cuenta(f44, claveMinuto), c3 = cuenta(f30, claveMinuto30);
+  const c4 = cuenta(f44.filter(r => r.pm25 != null), claveMinuto), c3 = cuenta(f30.filter(r => r.pm25 != null), claveMinuto30);
   const X = [], Y4 = [], Y3 = [];
   for (let h = horaIni; h <= horaFin; h++) {
     const desdeH = Math.max(h * 3600e3, ini), hastaH = Math.min((h + 1) * 3600e3, fin);
@@ -885,8 +911,13 @@ function cambiarVista() {
   document.title = comp ? "HIRI PRO · Comparación HP30 vs HP44" : `HIRI PRO ${vista.slice(2)} · En vivo`;
   refrescar();
 }
+let refrescando = null, otraVez = false;
 async function refrescar() {
-  if (vista === "comparar") await refrescarComp(); else await refrescarVivo();
+  if (refrescando) { otraVez = true; return refrescando; }
+  refrescando = (async () => {
+    do { otraVez = false; if (vista === "comparar") await refrescarComp(); else await refrescarVivo(); } while (otraVez);
+  })();
+  try { await refrescando; } finally { refrescando = null; }
   $("refresco").textContent = "Revisado " + fmtHora.format(new Date()).split(" ").pop();
 }
 $("rangos").addEventListener("click", e => {
@@ -910,7 +941,7 @@ window.addEventListener("hashchange", cambiarVista);
 
 cambiarVista();
 setInterval(refrescar, REFRESCO_MS);
-setInterval(() => { if (vista !== "comparar") pintarEstado(vista); }, 15000);
+setInterval(() => { if (vista !== "comparar") pintarEstado(vista); else pintarEstadoComp(); }, 15000);
 </script>
 </body>
 </html>
