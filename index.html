@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>HIRI PRO 44 · En vivo</title>
+<title>HIRI PRO · En vivo y comparación</title>
 <link href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" rel="stylesheet">
 <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
 <script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
@@ -12,23 +12,32 @@
     --bg:#f5f6f8; --card:#fff; --text:#1d2330; --muted:#6b7280; --line:#e5e7eb;
     --ok:#2ca25f; --warn:#e6a100; --bad:#d73027; --off:#9aa0a6;
     --q1:#2ca25f; --q2:#e6c200; --q3:#f07c00; --q4:#d73027;
+    --c44:#1f5fbf; --c30:#d9480f;
   }
   * { box-sizing:border-box; }
   html, body { margin:0; background:var(--bg); color:var(--text);
     font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
   header { display:flex; flex-wrap:wrap; align-items:center; gap:12px 20px;
-    padding:14px 20px; background:var(--card); border-bottom:1px solid var(--line); }
+    padding:14px 20px 0; background:var(--card); border-bottom:1px solid var(--line); }
   header h1 { font-size:18px; margin:0; font-weight:650; }
   header .sub { color:var(--muted); font-size:13px; }
+  .fila-cab { display:flex; flex-wrap:wrap; align-items:center; gap:12px 20px; width:100%; }
   .pill { display:inline-flex; align-items:center; gap:6px; padding:3px 10px;
     border-radius:999px; font-size:12px; font-weight:600; background:#eef0f3; }
   .pill .dot { width:9px; height:9px; border-radius:50%; background:var(--off); }
   .spacer { flex:1; }
+  nav.pestanas { display:flex; gap:4px; width:100%; margin-top:4px; }
+  nav.pestanas a { padding:9px 14px; font-size:14px; font-weight:600; color:var(--muted);
+    text-decoration:none; border-bottom:3px solid transparent; }
+  nav.pestanas a.on { color:var(--text); border-bottom-color:var(--text); }
+  nav.pestanas a .dot { display:inline-block; width:8px; height:8px; border-radius:50%;
+    margin-right:6px; vertical-align:1px; }
   main { display:grid; gap:14px; padding:14px 20px 20px;
     grid-template-columns: minmax(0,1fr) minmax(0,1fr); }
   .card { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:14px; }
   .card h2 { font-size:13px; font-weight:600; color:var(--muted); margin:0 0 10px;
     text-transform:uppercase; letter-spacing:.04em; }
+  .ancho { grid-column:1 / -1; }
   #kpis { grid-column:1 / -1; display:grid; gap:14px;
     grid-template-columns: 1.4fr repeat(5, minmax(0,1fr)); }
   .kpi .valor { font-size:30px; font-weight:650; font-variant-numeric:tabular-nums; line-height:1.1; }
@@ -39,206 +48,348 @@
     color:#fff; font-size:12px; font-weight:700; letter-spacing:.03em; }
   #mapa { height:420px; border-radius:8px; }
   #grafico-pm, #grafico-amb { height:360px; }
-  #col-graf { display:grid; gap:14px; }
-  .rangos { display:flex; gap:6px; float:right; margin-top:-4px; }
-  .rangos button { border:1px solid var(--line); background:#fff; border-radius:6px;
+  .rangos { display:flex; flex-wrap:wrap; gap:6px; float:right; margin-top:-4px; }
+  .rangos button, .rangos select { border:1px solid var(--line); background:#fff; border-radius:6px;
     padding:3px 10px; font-size:12px; cursor:pointer; color:var(--text); }
   .rangos button.on { background:var(--text); color:#fff; border-color:var(--text); }
-  #aviso { grid-column:1 / -1; display:none; background:#fff4e5; border:1px solid #f5c26b;
+  .aviso { grid-column:1 / -1; display:none; background:#fff4e5; border:1px solid #f5c26b;
     color:#7a4b00; padding:10px 14px; border-radius:8px; font-size:13px; }
-  footer { padding:0 20px 20px; color:var(--muted); font-size:12px; }
-  footer a { color:inherit; }
+  .oculto { display:none !important; }
+  /* Comparación */
+  .barra-comp { grid-column:1 / -1; display:flex; flex-wrap:wrap; gap:10px 18px; align-items:center;
+    font-size:13px; color:var(--muted); }
+  .barra-comp label { display:flex; align-items:center; gap:6px; }
+  .barra-comp select, .barra-comp button { border:1px solid var(--line); background:#fff; border-radius:6px;
+    padding:4px 10px; font-size:13px; color:var(--text); cursor:pointer; }
+  .barra-comp button.on { background:var(--text); color:#fff; border-color:var(--text); }
+  #resumen { font-size:14px; line-height:1.55; }
+  #resumen ul { margin:6px 0 0; padding-left:20px; }
+  .duo { grid-column:1 / -1; display:grid; gap:14px; grid-template-columns: repeat(4, minmax(0,1fr)); }
+  .duo .card .valor { font-size:22px; font-weight:650; font-variant-numeric:tabular-nums; }
+  .duo .card .det { font-size:12px; color:var(--muted); margin-top:2px; }
+  .duo .lado { display:flex; justify-content:space-between; align-items:baseline; gap:8px; margin:3px 0; }
+  .duo .lado span:first-child { font-size:12px; font-weight:600; }
+  table.t { width:100%; border-collapse:collapse; font-size:13px; font-variant-numeric:tabular-nums; }
+  table.t th, table.t td { padding:6px 8px; border-bottom:1px solid var(--line); text-align:right; white-space:nowrap; }
+  table.t th:first-child, table.t td:first-child { text-align:left; }
+  table.t th { color:var(--muted); font-weight:600; font-size:12px; }
+  table.t tr.sep td { background:#f7f8fa; font-weight:600; color:var(--muted); font-size:12px; text-align:left; }
+  .tabla-scroll { overflow-x:auto; }
+  .ok { color:var(--ok); font-weight:600; } .mal { color:var(--bad); font-weight:600; } .med { color:var(--warn); font-weight:600; }
+  .nota { font-size:12px; color:var(--muted); margin-top:8px; line-height:1.5; }
+  .g { height:340px; }
+  .c44 { color:var(--c44); } .c30 { color:var(--c30); }
+  footer { padding:0 20px 20px; color:var(--muted); font-size:12px; line-height:1.5; }
   @media (max-width: 1000px) {
     main { grid-template-columns: 1fr; }
     #kpis { grid-template-columns: repeat(2, minmax(0,1fr)); }
     .kpi.pm { grid-column:1 / -1; }
+    .duo { grid-template-columns: repeat(2, minmax(0,1fr)); }
   }
 </style>
 </head>
 <body>
 <header>
-  <div>
-    <h1>HIRI PRO 44 · Monitoreo en vivo</h1>
-    <div class="sub">Datos minuto a minuto desde la hoja de Google del equipo</div>
+  <div class="fila-cab">
+    <div>
+      <h1 id="titulo">HIRI PRO · Monitoreo en vivo</h1>
+      <div class="sub" id="subtitulo">Datos minuto a minuto desde la hoja de Google de los equipos</div>
+    </div>
+    <span class="pill" id="estado"><span class="dot"></span><span>Cargando…</span></span>
+    <div class="spacer"></div>
+    <div class="sub" id="ultima">Última medición: —</div>
+    <div class="sub" id="refresco">Se actualiza cada minuto</div>
   </div>
-  <span class="pill" id="estado"><span class="dot"></span><span>Cargando…</span></span>
-  <div class="spacer"></div>
-  <div class="sub" id="ultima">Última medición: —</div>
-  <div class="sub" id="refresco">Se actualiza cada minuto</div>
+  <nav class="pestanas" id="pestanas">
+    <a href="#hp44" data-v="hp44"><span class="dot" style="background:var(--c44)"></span>HP44 en vivo</a>
+    <a href="#hp30" data-v="hp30"><span class="dot" style="background:var(--c30)"></span>HP30 en vivo</a>
+    <a href="#comparar" data-v="comparar">Comparación HP30 vs HP44</a>
+  </nav>
 </header>
 
-<main>
-  <div id="aviso"></div>
+<!-- ===================== VISTA EN VIVO ===================== -->
+<main id="vista-vivo">
+  <div class="aviso" id="aviso"></div>
 
   <section id="kpis">
     <div class="card kpi pm">
       <h2>PM2.5</h2>
       <div class="valor" id="k-pm25">—<small> µg/m³</small></div>
       <div id="k-cat"></div>
-      <div class="det" id="k-pm25-det">media del minuto · mediana —</div>
+      <div class="det" id="k-pm25-det">—</div>
     </div>
     <div class="card kpi"><h2>PM10</h2><div class="valor" id="k-pm10">—</div><div class="det" id="k-pm10-det">µg/m³</div></div>
     <div class="card kpi"><h2>PM1</h2><div class="valor" id="k-pm1">—</div><div class="det" id="k-pm1-det">µg/m³</div></div>
-    <div class="card kpi"><h2>Temperatura</h2><div class="valor" id="k-temp">—</div><div class="det" id="k-temp-det">SHT31</div></div>
-    <div class="card kpi"><h2>Humedad</h2><div class="valor" id="k-hum">—</div><div class="det" id="k-hum-det">SHT31</div></div>
+    <div class="card kpi"><h2>Temperatura</h2><div class="valor" id="k-temp">—</div><div class="det">SHT31</div></div>
+    <div class="card kpi"><h2>Humedad</h2><div class="valor" id="k-hum">—</div><div class="det">SHT31</div></div>
     <div class="card kpi"><h2>Equipo</h2><div class="valor" id="k-csq">—</div><div class="det" id="k-eq-det">señal · satélites · batería</div></div>
   </section>
 
   <section class="card">
     <h2>Ubicación</h2>
     <div id="mapa"></div>
-    <div class="det sub" id="gps-det" style="margin-top:8px"></div>
+    <div class="sub" id="gps-det" style="margin-top:8px;font-size:13px"></div>
   </section>
 
-  <section id="col-graf">
-    <div class="card">
-      <div class="rangos" id="rangos">
-        <button data-h="3">3 h</button>
-        <button data-h="24" class="on">24 h</button>
-        <button data-h="72">3 días</button>
-        <button data-h="168">7 días</button>
-      </div>
-      <h2>PM2.5 (µg/m³)</h2>
-      <div id="grafico-pm"></div>
+  <section class="card">
+    <div class="rangos" id="rangos">
+      <button data-h="3">3 h</button>
+      <button data-h="24" class="on">24 h</button>
+      <button data-h="72">3 días</button>
+      <button data-h="168">7 días</button>
     </div>
+    <h2>PM2.5 (µg/m³)</h2>
+    <div id="grafico-pm"></div>
   </section>
 
-  <section class="card" style="grid-column:1 / -1">
+  <section class="card ancho">
     <h2>Temperatura y humedad (SHT31)</h2>
     <div id="grafico-amb"></div>
   </section>
 </main>
 
+<!-- ===================== VISTA COMPARACIÓN ===================== -->
+<main id="vista-comp" class="oculto">
+  <div class="aviso" id="aviso-comp"></div>
+
+  <div class="barra-comp card">
+    <span>Periodo:</span>
+    <span class="rangos" id="rangos-comp" style="float:none;margin:0">
+      <button data-h="6">6 h</button>
+      <button data-h="24" class="on">24 h</button>
+      <button data-h="72">3 días</button>
+      <button data-h="168">7 días</button>
+      <button data-h="0">Todo</button>
+    </span>
+    <label>HP44 usa
+      <select id="sel-base">
+        <option value="media">media del minuto</option>
+        <option value="mediana">mediana del minuto</option>
+        <option value="corr">PM corregido (pm_corr)</option>
+      </select>
+    </label>
+    <label>Gráficos con promedios de
+      <select id="sel-prom">
+        <option value="1">1 min</option>
+        <option value="10" selected>10 min</option>
+        <option value="60">1 hora</option>
+      </select>
+    </label>
+    <span id="ventana-comp"></span>
+  </div>
+
+  <section class="card ancho">
+    <h2>Resumen</h2>
+    <div id="resumen">Cargando…</div>
+  </section>
+
+  <section class="duo" id="duo"></section>
+
+  <section class="card ancho">
+    <h2>Concordancia entre equipos (minutos emparejados)</h2>
+    <div class="tabla-scroll" id="tabla-acuerdo"></div>
+    <div class="nota">
+      Diferencia = HP30 − HP44. <b>Sesgo</b>: diferencia promedio (positivo = HP30 marca más).
+      <b>MAE</b>: error absoluto medio. <b>RMSE</b>: raíz del error cuadrático medio (castiga más los picos).
+      <b>r</b>: correlación de Pearson (1 = suben y bajan juntos). <b>Pendiente/intercepto</b>: recta HP30 = a·HP44 + b
+      (ideal a = 1, b = 0). <b>r horario</b>: correlación de los promedios por hora (quita el ruido de cada minuto).
+      <b>Dentro de tolerancia</b>: PM ±5 µg/m³ o ±20 % (lo mayor), temperatura ±1 °C, humedad ±5 %.
+    </div>
+  </section>
+
+  <section class="card ancho">
+    <h2>Calidad de datos</h2>
+    <div class="tabla-scroll" id="tabla-calidad"></div>
+    <div class="nota">
+      <b>Ceros</b>: el firmware antiguo envía 0 cuando el sensor no entrega lectura, así que un 0 puede ser un dato faltante.
+      <b>Valor pegado</b>: tramos de 10 o más minutos seguidos con exactamente el mismo valor (sensor congelado).
+      <b>Atípicos</b>: valores sobre Q3 + 3×IQR de su propio equipo. <b>Orden PM</b>: filas donde PM1 &gt; PM2.5 o PM2.5 &gt; PM10
+      (físicamente imposible). <b>Intervalo</b>: tiempo entre filas consecutivas (ideal 60 s).
+    </div>
+  </section>
+
+  <section class="card ancho">
+    <div class="rangos" id="sel-var">
+      <button data-v="pm25" class="on">PM2.5</button>
+      <button data-v="pm10">PM10</button>
+      <button data-v="pm1">PM1</button>
+      <button data-v="temp">Temp.</button>
+      <button data-v="hum">Humedad</button>
+    </div>
+    <h2 id="tit-serie">Series superpuestas</h2>
+    <div id="g-serie" class="g"></div>
+  </section>
+
+  <section class="card">
+    <h2 id="tit-disp">Dispersión HP30 vs HP44</h2>
+    <div id="g-disp" class="g"></div>
+  </section>
+  <section class="card">
+    <h2>Bland-Altman (diferencia vs promedio)</h2>
+    <div id="g-ba" class="g"></div>
+    <div class="nota">Cada punto es un minuto. Línea central = sesgo; líneas punteadas = límites de acuerdo (sesgo ± 1,96 desviaciones).
+      Si los puntos se abren hacia la derecha, la diferencia crece con la concentración.</div>
+  </section>
+
+  <section class="card">
+    <h2>Completitud por hora (% de minutos con dato)</h2>
+    <div id="g-comp" class="g"></div>
+  </section>
+  <section class="card">
+    <h2>Distribución de valores</h2>
+    <div id="g-box" class="g"></div>
+  </section>
+
+  <section class="card ancho">
+    <h2>Diferencia en el tiempo (HP30 − HP44)</h2>
+    <div id="g-dif" class="g"></div>
+    <div class="nota">Sirve para ver si la diferencia depende de la hora del día, la temperatura o la humedad (deriva).</div>
+  </section>
+</main>
+
 <footer>
-  Fuente: Google Sheets «HIRI PRO 44 - Mediciones» (copia que el equipo envía cada minuto).
-  Las categorías BUENA/REGULAR/MALA/MUY MALA son las mismas de la pantalla del equipo (referenciales, sobre el valor del minuto).
+  Fuente: Google Sheets «HIRI PRO 44 - Mediciones»: HP44 en la primera pestaña (media y mediana de cada minuto, firmware nuevo),
+  HP30 en la pestaña «HP30_ANTIGUO» (una lectura instantánea por envío, firmware antiguo 0.3.9.8).
+  Para comparar, cada lectura de HP30 se empareja con la fila de HP44 del minuto que la contiene
+  (la fila hh:mm de HP44 es el promedio de hh:mm−1:00 a hh:mm−0:59). Categorías BUENA/REGULAR/MALA/MUY MALA: las de la pantalla del equipo.
   Hora de Chile.
 </footer>
 
 <script>
 // ===================== CONFIGURACIÓN =====================
-// Un archivo de Google Sheets por mes (Apps Script v8). Al empezar un mes nuevo,
-// agrega aquí el ID del archivo "HIRI PRO 44 - Mediciones AAAA-MM" (está en su URL:
-// docs.google.com/spreadsheets/d/<ID>/edit). El archivo debe estar compartido como
-// "Cualquier persona con el enlace: Lector".
+// Un archivo de Google Sheets por mes. Al empezar un mes nuevo agrega aquí su ID
+// (está en la URL: docs.google.com/spreadsheets/d/<ID>/edit). Compartido como
+// "Cualquier persona con el enlace: Lector". HP30 se lee de la pestaña HP30_ANTIGUO del mismo archivo.
 const HOJAS = {
   "2026-12": "1UkMZR-fa1tvm1yXvDQWCZFLMsyE575j6MraSK2qdVmA",
 };
-const EQUIPO = "HIRI PRO 44";
+// Equipos. "pestana": nombre de la pestaña (null = la primera). "cols": nombre de cada dato en los títulos de la hoja.
+const EQUIPOS = {
+  hp44: { nombre: "HP44", color: "#1f5fbf", pestana: null, tipo: "minuto",
+    cols: { fecha_utc: "fecha_utc", pm1: "pm1_media", pm1_med: "pm1_mediana", pm25: "pm25_media",
+      pm25_med: "pm25_mediana", pm10: "pm10_media", pm10_med: "pm10_mediana",
+      pm1_corr: "pm1_corr", pm25_corr: "pm25_corr", pm10_corr: "pm10_corr",
+      temp: "temp_sht31_media", temp_med: "temp_sht31_mediana", hum: "hum_sht31_media", hum_med: "hum_sht31_mediana",
+      lat: "lat", lon: "lon", sats: "sats", csq: "csq", bat: "bat_v" } },
+  hp30: { nombre: "HP30", color: "#d9480f", pestana: "HP30_ANTIGUO", tipo: "instantaneo",
+    cols: { fecha_utc: "fecha_utc", pm1: "pm1", pm25: "pm25", pm10: "pm10",
+      temp: "temp_sht31", hum: "hum_sht31", lat: "lat", lon: "lon", sats: "sats", csq: "csq", bat: "bat_v" } },
+};
+const OBLIGATORIAS = ["fecha_utc", "pm25"];
 const REFRESCO_MS = 60 * 1000;
 const MIN_ACTIVO = 3;        // minutos sin dato para pasar a "Atrasado"
 const HORAS_INACTIVO = 2;    // horas sin dato para pasar a "Inactivo"
-const HUECO_MIN = 3;         // más de 3 min entre filas = corte en el gráfico
-// Sin fix de GPS (y sin posición anterior) se muestra aquí. Base de HP44: mediana de 943
-// lecturas GPS detenido en "Copia de HIRI PRO 44 - Mediciones" (11-12 y 12-12-2026).
+const HUECO_MIN = 3;         // más de 3 min entre filas = corte en el gráfico y "hueco" en completitud
+// Inicio de la comparación (HP30 empezó a copiar a la hoja el 14-12-2026 23:38 hora de Chile = 02:38 UTC).
+const INICIO_COMPARACION_UTC = Date.UTC(2026, 11, 15, 2, 38);
+// Base de HP44: mediana de 943 lecturas GPS detenido en "Copia de HIRI PRO 44 - Mediciones" (11-12 y 12-12-2026).
 const UBICACION_LAB = { lat: -35.442459, lon: -71.686066, nombre: "la base del equipo" };
 const TZ = "America/Santiago";
-// Columnas que se leen (nombre en la fila de títulos de la hoja)
-const COLS = ["fecha_utc", "pm1_media", "pm1_mediana", "pm25_media", "pm25_mediana",
-  "pm10_media", "pm10_mediana", "temp_sht31_media", "hum_sht31_media",
-  "lat", "lon", "sats", "csq", "bat_v"];
 // =========================================================
 
-const filas = new Map();          // clave: ms UTC -> fila
-let letras = {};                  // hojaId -> {nombreCol: letra}
-let rangoH = 24;
-let ultimaPosValida = null;
+const datos = { hp44: new Map(), hp30: new Map() };   // ms UTC -> fila
+const cargadoDesde = { hp44: Infinity, hp30: Infinity };
+const letras = {};                                     // "hojaId|pestaña" -> {col: letra}
+const errores = { hp44: [], hp30: [] };
+let vista = "hp44", rangoH = 24, rangoComp = 24, varComp = "pm25";
 
 const $ = id => document.getElementById(id);
 const fmtHora = new Intl.DateTimeFormat("es-CL", { timeZone: TZ, day: "2-digit", month: "2-digit",
   hour: "2-digit", minute: "2-digit", hour12: false });
-// Plotly no maneja zonas horarias: se le pasa la hora de Chile como texto "local".
 const partesCL = new Intl.DateTimeFormat("en-CA", { timeZone: TZ, year: "numeric", month: "2-digit",
   day: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false });
-function isoChile(ms) {
+function isoChile(ms) {   // Plotly no maneja zonas horarias: se le pasa la hora de Chile como texto
   const p = Object.fromEntries(partesCL.formatToParts(new Date(ms)).map(x => [x.type, x.value]));
   return `${p.year}-${p.month}-${p.day} ${p.hour === "24" ? "00" : p.hour}:${p.minute}:${p.second}`;
 }
-function gvizFecha(ms) {           // literal datetime de la Query Language, en UTC
-  return new Date(ms).toISOString().slice(0, 19).replace("T", " ");
-}
+const gvizFecha = ms => new Date(ms).toISOString().slice(0, 19).replace("T", " ");
 function mesesEntre(desdeMs, hastaMs) {
-  const out = [];
-  const d = new Date(desdeMs); d.setUTCDate(1); d.setUTCHours(0, 0, 0, 0);
-  // los archivos son por mes de Chile; ampliar un mes por lado cubre el borde UTC/Chile
-  d.setUTCMonth(d.getUTCMonth() - 1);
-  while (d.getTime() <= hastaMs + 32 * 864e5) {
-    out.push(d.toISOString().slice(0, 7));
-    d.setUTCMonth(d.getUTCMonth() + 1);
-  }
+  const out = [], d = new Date(desdeMs);
+  d.setUTCDate(1); d.setUTCHours(0, 0, 0, 0); d.setUTCMonth(d.getUTCMonth() - 1);
+  while (d.getTime() <= hastaMs + 32 * 864e5) { out.push(d.toISOString().slice(0, 7)); d.setUTCMonth(d.getUTCMonth() + 1); }
   return out;
 }
+const f = (v, d = 0) => v == null || !isFinite(v) ? "—" :
+  v.toLocaleString("es-CL", { maximumFractionDigits: d, minimumFractionDigits: d });
+const pct = (v, d = 1) => v == null || !isFinite(v) ? "—" : f(v * 100, d) + " %";
 
-async function gviz(hojaId, tq) {
-  const url = `https://docs.google.com/spreadsheets/d/${hojaId}/gviz/tq?tqx=out:json&tq=` +
-    encodeURIComponent(tq);
+// ---------------------- Lectura de la hoja ----------------------
+async function gviz(hojaId, pestana, tq) {
+  let url = `https://docs.google.com/spreadsheets/d/${hojaId}/gviz/tq?tqx=out:json&tq=` + encodeURIComponent(tq);
+  if (pestana) url += "&sheet=" + encodeURIComponent(pestana);
   const r = await fetch(url, { cache: "no-store" });
   if (!r.ok) throw new Error(`HTTP ${r.status}`);
   const txt = await r.text();
-  const ini = txt.indexOf("{"), fin = txt.lastIndexOf("}");
-  const resp = JSON.parse(txt.slice(ini, fin + 1));
+  const resp = JSON.parse(txt.slice(txt.indexOf("{"), txt.lastIndexOf("}") + 1));
   if (resp.status === "error") throw new Error(resp.errors.map(e => e.detailed_message || e.message).join("; "));
   return resp.table;
 }
-
-// Fecha gviz "Date(2026,11,12,16,46,0)" (fecha_utc se escribe en UTC) -> ms UTC
-function msDeGviz(v) {
+function msDeGviz(v) {   // "Date(2026,11,12,16,46,0)" (fecha_utc está escrita en UTC) -> ms
   const m = /Date\((\d+),(\d+),(\d+)(?:,(\d+),(\d+),(\d+))?\)/.exec(v);
-  if (!m) return NaN;
-  return Date.UTC(+m[1], +m[2], +m[3], +(m[4] || 0), +(m[5] || 0), +(m[6] || 0));
+  return m ? Date.UTC(+m[1], +m[2], +m[3], +(m[4] || 0), +(m[5] || 0), +(m[6] || 0)) : NaN;
 }
-
-async function letrasDe(hojaId) {
-  if (letras[hojaId]) return letras[hojaId];
-  const t = await gviz(hojaId, "select * limit 0");
+async function letrasDe(hojaId, eq) {
+  const clave = hojaId + "|" + (eq.pestana || "");
+  if (letras[clave]) return letras[clave];
+  const t = await gviz(hojaId, eq.pestana, "select * limit 0");
+  const porTitulo = {};
+  for (const c of t.cols) if (c.label) porTitulo[c.label.trim()] = c.id;
   const mapa = {};
-  for (const c of t.cols) if (c.label) mapa[c.label.trim()] = c.id;
-  const falta = COLS.filter(c => !mapa[c]);
-  if (falta.length) throw new Error("La hoja no tiene las columnas: " + falta.join(", "));
-  return (letras[hojaId] = mapa);
+  for (const [campo, titulo] of Object.entries(eq.cols)) if (porTitulo[titulo]) mapa[campo] = porTitulo[titulo];
+  const falta = OBLIGATORIAS.filter(c => !mapa[c]);
+  if (falta.length) throw new Error("faltan columnas " + falta.map(c => eq.cols[c]).join(", "));
+  return (letras[clave] = mapa);
 }
-
-async function cargarHoja(hojaId, desdeMs) {
-  const L = await letrasDe(hojaId);
-  const sel = COLS.map(c => L[c]).join(",");
-  const tq = `select ${sel} where ${L.fecha_utc} > datetime '${gvizFecha(desdeMs)}' order by ${L.fecha_utc}`;
-  const t = await gviz(hojaId, tq);
-  let n = 0;
+async function cargarHoja(clave, hojaId, desdeMs) {
+  const eq = EQUIPOS[clave], L = await letrasDe(hojaId, eq);
+  const campos = Object.keys(L);
+  const tq = `select ${campos.map(c => L[c]).join(",")} where ${L.fecha_utc} > datetime '${gvizFecha(desdeMs)}' order by ${L.fecha_utc}`;
+  const t = await gviz(hojaId, eq.pestana, tq);
   for (const r of t.rows) {
-    const c = r.c;
-    if (!c[0] || !c[0].v) continue;
-    const ms = msDeGviz(c[0].v);
+    const c = r.c, iF = campos.indexOf("fecha_utc");
+    if (!c[iF] || !c[iF].v) continue;
+    const ms = msDeGviz(c[iF].v);
     if (isNaN(ms)) continue;
     const fila = { ms };
-    COLS.forEach((nombre, i) => {
-      if (i === 0) return;
+    campos.forEach((campo, i) => {
+      if (campo === "fecha_utc") return;
       const v = c[i] ? c[i].v : null;
-      fila[nombre] = (typeof v === "number" && isFinite(v)) ? v : null;
+      fila[campo] = (typeof v === "number" && isFinite(v)) ? v : null;
     });
-    filas.set(ms, fila);
-    n++;
+    datos[clave].set(ms, fila);
   }
-  return n;
 }
-
-async function cargar(desdeMs) {
-  const ahora = Date.now();
-  const meses = mesesEntre(desdeMs, ahora).filter(m => HOJAS[m]);
-  const errores = [];
+async function cargar(clave, desdeMs) {
+  const meses = mesesEntre(desdeMs, Date.now()).filter(m => HOJAS[m]);
+  errores[clave] = [];
   for (const m of meses) {
-    try { await cargarHoja(HOJAS[m], desdeMs); }
-    catch (e) { errores.push(`${m}: ${e.message}`); }
+    try { await cargarHoja(clave, HOJAS[m], desdeMs); }
+    catch (e) { errores[clave].push(`${EQUIPOS[clave].nombre} ${m}: ${e.message}`); }
   }
-  const mesActual = isoChile(ahora).slice(0, 7);
+}
+async function asegurar(clave, horas) {    // carga lo que falte para cubrir "horas" hacia atrás (0 = desde el inicio)
+  const necesita = horas ? Date.now() - horas * 3600e3 : INICIO_COMPARACION_UTC - 3600e3;
+  if (necesita < cargadoDesde[clave]) {
+    await cargar(clave, necesita);
+    cargadoDesde[clave] = necesita;
+  } else {
+    const t = ordenadas(clave);
+    const ult = t.length ? t[t.length - 1].ms : necesita;
+    await cargar(clave, Math.max(cargadoDesde[clave], ult - 10 * 60000));   // margen para filas atrasadas
+  }
+}
+const ordenadas = clave => [...datos[clave].values()].sort((a, b) => a.ms - b.ms);
+
+function mostrarAvisos(idAviso, claves) {
   const avisos = [];
-  if (!HOJAS[mesActual]) avisos.push(`Falta el ID de la hoja de <b>${mesActual}</b> en la configuración (HOJAS). ` +
-    `Se muestran solo los meses configurados.`);
-  if (errores.length) avisos.push("No se pudo leer: " + errores.join(" · "));
-  $("aviso").innerHTML = avisos.join("<br>");
-  $("aviso").style.display = avisos.length ? "block" : "none";
+  const mesActual = isoChile(Date.now()).slice(0, 7);
+  if (!HOJAS[mesActual]) avisos.push(`Falta el ID de la hoja de <b>${mesActual}</b> en la configuración (HOJAS).`);
+  for (const c of claves) if (errores[c].length) avisos.push("No se pudo leer: " + errores[c].join(" · "));
+  $(idAviso).innerHTML = avisos.join("<br>");
+  $(idAviso).style.display = avisos.length ? "block" : "none";
 }
 
-// ---------------------- Presentación ----------------------
+// ---------------------- Vista en vivo ----------------------
 function categoria(pm) {
   if (pm == null) return null;
   if (pm <= 12) return ["BUENA", "var(--q1)"];
@@ -246,179 +397,520 @@ function categoria(pm) {
   if (pm <= 55) return ["MALA", "var(--q3)"];
   return ["MUY MALA", "var(--q4)"];
 }
-const f = (v, d = 0) => v == null ? "—" : v.toLocaleString("es-CL", { maximumFractionDigits: d, minimumFractionDigits: d });
 const posValida = r => r && r.lat != null && r.lon != null && !(r.lat === 0 && r.lon === 0)
   && Math.abs(r.lat) <= 90 && Math.abs(r.lon) <= 180;
 
-function ordenadas() { return [...filas.values()].sort((a, b) => a.ms - b.ms); }
-
-function pintarEstado(ultima) {
-  const pill = $("estado"), dot = pill.querySelector(".dot"), txt = pill.querySelector("span:last-child");
-  if (!ultima) { dot.style.background = "#9aa0a6"; txt.textContent = "Sin datos"; return "#9aa0a6"; }
+function estadoDe(ultima) {
+  if (!ultima) return { color: "#9aa0a6", texto: "Sin datos" };
   const min = (Date.now() - ultima.ms) / 60000;
   let color = "#2ca25f", t = "En línea";
   if (min > HORAS_INACTIVO * 60) { color = "#d73027"; t = "Inactivo"; }
   else if (min > MIN_ACTIVO) { color = "#e6a100"; t = "Atrasado"; }
-  dot.style.background = color;
   const hace = min < 1 ? "hace <1 min" : min < 120 ? `hace ${Math.round(min)} min` : `hace ${f(min / 60, 1)} h`;
-  txt.textContent = `${t} · ${hace}`;
-  $("ultima").textContent = "Última medición: " + fmtHora.format(new Date(ultima.ms));
-  return color;
+  return { color, texto: `${t} · ${hace}` };
 }
-
-function pintarKpis(u) {
-  if (!u) return;
-  $("k-pm25").innerHTML = `${f(u.pm25_media)}<small> µg/m³</small>`;
-  const cat = categoria(u.pm25_media);
+function pintarEstado(clave) {
+  const t = ordenadas(clave), u = t[t.length - 1], e = estadoDe(u);
+  const pill = $("estado");
+  pill.querySelector(".dot").style.background = e.color;
+  pill.querySelector("span:last-child").textContent = `${EQUIPOS[clave].nombre}: ${e.texto}`;
+  $("ultima").textContent = "Última medición: " + (u ? fmtHora.format(new Date(u.ms)) : "—");
+  return e.color;
+}
+function pintarKpis(clave, u) {
+  const eq = EQUIPOS[clave], inst = eq.tipo === "instantaneo";
+  const det = (v) => inst ? "µg/m³ · lectura instantánea" : `µg/m³ · mediana ${f(v, 1)}`;
+  $("k-pm25").innerHTML = `${f(u?.pm25)}<small> µg/m³</small>`;
+  const cat = categoria(u?.pm25);
   $("k-cat").innerHTML = cat ? `<span class="cat" style="background:${cat[1]}">${cat[0]}</span>` : "";
-  $("k-pm25-det").textContent = `media del minuto · mediana ${f(u.pm25_mediana, 1)}`;
-  $("k-pm10").textContent = f(u.pm10_media);
-  $("k-pm10-det").textContent = `µg/m³ · mediana ${f(u.pm10_mediana, 1)}`;
-  $("k-pm1").textContent = f(u.pm1_media);
-  $("k-pm1-det").textContent = `µg/m³ · mediana ${f(u.pm1_mediana, 1)}`;
-  $("k-temp").innerHTML = u.temp_sht31_media == null ? "—" : `${f(u.temp_sht31_media, 1)}<small> °C</small>`;
-  $("k-hum").innerHTML = u.hum_sht31_media == null ? "—" : `${f(u.hum_sht31_media, 0)}<small> %</small>`;
-  $("k-csq").innerHTML = u.csq == null ? "—" : `${f(u.csq)}<small> CSQ</small>`;
-  const bat = u.bat_v == null ? "—" : (u.bat_v === 0 ? "USB" : `${f(u.bat_v, 2)} V`);
-  $("k-eq-det").textContent = `satélites ${f(u.sats)} · batería ${bat}`;
+  $("k-pm25-det").textContent = inst ? "lectura instantánea (firmware antiguo)"
+    : `media del minuto · mediana ${f(u?.pm25_med, 1)}${u?.pm25_corr != null ? " · corregido " + f(u.pm25_corr, 1) : ""}`;
+  $("k-pm10").textContent = f(u?.pm10); $("k-pm10-det").textContent = det(u?.pm10_med);
+  $("k-pm1").textContent = f(u?.pm1);   $("k-pm1-det").textContent = det(u?.pm1_med);
+  $("k-temp").innerHTML = u?.temp == null ? "—" : `${f(u.temp, 1)}<small> °C</small>`;
+  $("k-hum").innerHTML = u?.hum == null ? "—" : `${f(u.hum, 0)}<small> %</small>`;
+  $("k-csq").innerHTML = u?.csq == null ? "—" : `${f(u.csq)}<small> CSQ</small>`;
+  const bat = u?.bat == null ? "—" : (u.bat === 0 ? "USB" : `${f(u.bat, 2)} V`);
+  $("k-eq-det").textContent = `satélites ${f(u?.sats)} · batería ${bat}`;
 }
-
-function serie(datos, campo) {
-  // inserta null en los huecos para que la línea se corte
+function serie(filas, campo, huecoMin = HUECO_MIN) {   // inserta null en los huecos para cortar la línea
   const x = [], y = [];
   let prev = null;
-  for (const r of datos) {
-    if (prev && r.ms - prev > HUECO_MIN * 60000) { x.push(isoChile(prev + 60000)); y.push(null); }
+  for (const r of filas) {
+    if (prev && r.ms - prev > huecoMin * 60000) { x.push(isoChile(prev + 60000)); y.push(null); }
     x.push(isoChile(r.ms)); y.push(r[campo]);
     prev = r.ms;
   }
   return { x, y };
 }
-
 const cfgPlot = { displayModeBar: false, responsive: true };
-function pintarGraficos(todas) {
-  const desde = Date.now() - rangoH * 3600e3;
-  const datos = todas.filter(r => r.ms >= desde);
+const bandasPM = () => [[0, 12, "#2ca25f"], [12, 35, "#e6c200"], [35, 55, "#f07c00"], [55, 1000, "#d73027"]]
+  .map(([a, b, c]) => ({ type: "rect", xref: "paper", x0: 0, x1: 1, y0: a, y1: b,
+    fillcolor: c, opacity: 0.07, line: { width: 0 }, layer: "below" }));
+
+function pintarGraficos(clave, todas) {
+  const eq = EQUIPOS[clave], desde = Date.now() - rangoH * 3600e3;
+  const d = todas.filter(r => r.ms >= desde);
   const rangoX = [isoChile(desde), isoChile(Date.now())];
-  const media = serie(datos, "pm25_media"), mediana = serie(datos, "pm25_mediana");
-  const bandas = [[0, 12, "#2ca25f"], [12, 35, "#e6c200"], [35, 55, "#f07c00"], [55, 1000, "#d73027"]]
-    .map(([a, b, c]) => ({ type: "rect", xref: "paper", x0: 0, x1: 1, y0: a, y1: b,
-      fillcolor: c, opacity: 0.07, line: { width: 0 }, layer: "below" }));
-  const ymax = Math.max(20, ...datos.map(r => r.pm25_media || 0)) * 1.1;
-  Plotly.react("grafico-pm", [
-    { ...media, name: "Media del minuto", type: "scatter", mode: "lines",
-      line: { color: "#1d2330", width: 1.3 }, connectgaps: false },
-    { ...mediana, name: "Mediana del minuto", type: "scatter", mode: "lines",
-      line: { color: "#2b7bd6", width: 1.3 }, connectgaps: false },
-  ], {
-    margin: { t: 6, b: 30, l: 40, r: 10 }, shapes: bandas,
-    xaxis: { type: "date", range: rangoX }, yaxis: { range: [0, ymax], rangemode: "tozero" },
+  const trazas = [{ ...serie(d, "pm25"), name: eq.tipo === "instantaneo" ? "Lectura" : "Media del minuto",
+    type: "scatter", mode: "lines", line: { color: "#1d2330", width: 1.3 }, connectgaps: false }];
+  if (eq.cols.pm25_med) trazas.push({ ...serie(d, "pm25_med"), name: "Mediana del minuto", type: "scatter", mode: "lines",
+    line: { color: eq.color, width: 1.3 }, connectgaps: false });
+  const ymax = Math.max(20, ...d.map(r => r.pm25 || 0)) * 1.1;
+  Plotly.react("grafico-pm", trazas, {
+    margin: { t: 6, b: 30, l: 40, r: 10 }, shapes: bandasPM(),
+    xaxis: { type: "date", range: rangoX }, yaxis: { range: [0, ymax] },
     legend: { orientation: "h", y: 1.12, x: 0 }, hovermode: "x unified",
   }, cfgPlot);
-
-  const t = serie(datos, "temp_sht31_media"), h = serie(datos, "hum_sht31_media");
   Plotly.react("grafico-amb", [
-    { ...t, name: "Temperatura (°C)", type: "scatter", mode: "lines",
-      line: { color: "#d9480f", width: 1.3 }, connectgaps: false },
-    { ...h, name: "Humedad (%)", type: "scatter", mode: "lines", yaxis: "y2",
-      line: { color: "#2b7bd6", width: 1.3 }, connectgaps: false },
+    { ...serie(d, "temp"), name: "Temperatura (°C)", type: "scatter", mode: "lines", line: { color: "#d9480f", width: 1.3 }, connectgaps: false },
+    { ...serie(d, "hum"), name: "Humedad (%)", type: "scatter", mode: "lines", yaxis: "y2", line: { color: "#2b7bd6", width: 1.3 }, connectgaps: false },
   ], {
-    margin: { t: 6, b: 30, l: 40, r: 40 },
-    xaxis: { type: "date", range: rangoX },
-    yaxis: { title: { text: "°C" } },
-    yaxis2: { title: { text: "%" }, overlaying: "y", side: "right", range: [0, 100] },
+    margin: { t: 6, b: 30, l: 40, r: 40 }, xaxis: { type: "date", range: rangoX },
+    yaxis: { title: { text: "°C" } }, yaxis2: { title: { text: "%" }, overlaying: "y", side: "right", range: [0, 100] },
     legend: { orientation: "h", y: 1.12, x: 0 }, hovermode: "x unified",
   }, cfgPlot);
 }
 
-// ---------------------- Mapa ----------------------
-const mapa = new maplibregl.Map({
-  container: "mapa",
+const mapa = new maplibregl.Map({ container: "mapa",
   style: "https://basemaps.cartocdn.com/gl/voyager-gl-style/style.json",
-  center: [UBICACION_LAB.lon, UBICACION_LAB.lat], zoom: 13,
-});
+  center: [UBICACION_LAB.lon, UBICACION_LAB.lat], zoom: 14 });
 mapa.addControl(new maplibregl.NavigationControl(), "top-right");
-let mapaListo = false, pendienteMapa = null, centrado = false;
+let mapaListo = false, pendienteMapa = null, centradoEn = null;
 mapa.on("load", () => {
   mapa.addSource("recorrido", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
-  mapa.addLayer({ id: "recorrido", type: "line", source: "recorrido",
-    paint: { "line-color": "#2b7bd6", "line-width": 2, "line-opacity": 0.6 } });
+  mapa.addLayer({ id: "recorrido", type: "line", source: "recorrido", paint: { "line-color": "#2b7bd6", "line-width": 2, "line-opacity": 0.6 } });
   mapa.addSource("equipo", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
-  mapa.addLayer({ id: "equipo-halo", type: "circle", source: "equipo",
-    paint: { "circle-radius": 22, "circle-color": ["get", "color"], "circle-opacity": 0.18 } });
-  mapa.addLayer({ id: "equipo", type: "circle", source: "equipo",
-    paint: { "circle-radius": 12, "circle-color": ["get", "color"],
-      "circle-stroke-color": "#fff", "circle-stroke-width": 2 } });
+  mapa.addLayer({ id: "equipo-halo", type: "circle", source: "equipo", paint: { "circle-radius": 22, "circle-color": ["get", "color"], "circle-opacity": 0.18 } });
+  mapa.addLayer({ id: "equipo", type: "circle", source: "equipo", paint: { "circle-radius": 12, "circle-color": ["get", "color"], "circle-stroke-color": "#fff", "circle-stroke-width": 2 } });
   mapa.addLayer({ id: "equipo-txt", type: "symbol", source: "equipo",
-    layout: { "text-field": ["get", "etiqueta"], "text-size": 12, "text-offset": [0, 2.1],
-      "text-font": ["Montserrat Regular"], "text-allow-overlap": true },
+    layout: { "text-field": ["get", "etiqueta"], "text-size": 12, "text-offset": [0, 2.1], "text-font": ["Montserrat Regular"], "text-allow-overlap": true },
     paint: { "text-color": "#1d2330", "text-halo-color": "#fff", "text-halo-width": 1.2 } });
   mapaListo = true;
   if (pendienteMapa) pendienteMapa();
 });
-
-function pintarMapa(todas, colorEstado) {
+function pintarMapa(clave, todas, colorEstado) {
   const hacer = () => {
-    const u = todas[todas.length - 1];
-    const validas = todas.filter(posValida);
-    if (validas.length) ultimaPosValida = validas[validas.length - 1];
+    const u = todas[todas.length - 1], validas = todas.filter(posValida), ultPos = validas[validas.length - 1];
     let lon, lat, nota;
     if (posValida(u)) { lon = u.lon; lat = u.lat; nota = `GPS con fix · ${f(u.lat, 5)}, ${f(u.lon, 5)} · ${f(u.sats)} satélites`; }
-    else if (ultimaPosValida) { lon = ultimaPosValida.lon; lat = ultimaPosValida.lat;
-      nota = `Sin fix ahora · última posición válida: ${fmtHora.format(new Date(ultimaPosValida.ms))}`; }
-    else { lon = UBICACION_LAB.lon; lat = UBICACION_LAB.lat;
-      nota = `Sin fix de GPS en el periodo cargado · se muestra ${UBICACION_LAB.nombre}`; }
-    const pm = u && u.pm25_media != null ? ` · ${f(u.pm25_media)} µg/m³` : "";
-    mapa.getSource("equipo").setData({ type: "FeatureCollection", features: [{
-      type: "Feature", geometry: { type: "Point", coordinates: [lon, lat] },
-      properties: { color: colorEstado || "#9aa0a6", etiqueta: EQUIPO + pm } }] });
-    const desde = Date.now() - rangoH * 3600e3;
-    const tramo = validas.filter(r => r.ms >= desde).map(r => [r.lon, r.lat]);
+    else if (ultPos) { lon = ultPos.lon; lat = ultPos.lat; nota = `Sin fix ahora · última posición válida: ${fmtHora.format(new Date(ultPos.ms))}`; }
+    else { lon = UBICACION_LAB.lon; lat = UBICACION_LAB.lat; nota = `Sin fix de GPS en el periodo cargado · se muestra ${UBICACION_LAB.nombre}`; }
+    const pm = u && u.pm25 != null ? ` · ${f(u.pm25)} µg/m³` : "";
+    mapa.getSource("equipo").setData({ type: "FeatureCollection", features: [{ type: "Feature",
+      geometry: { type: "Point", coordinates: [lon, lat] }, properties: { color: colorEstado, etiqueta: EQUIPOS[clave].nombre + pm } }] });
+    const desde = Date.now() - rangoH * 3600e3, tramo = validas.filter(r => r.ms >= desde).map(r => [r.lon, r.lat]);
     mapa.getSource("recorrido").setData({ type: "FeatureCollection", features: tramo.length > 1 ?
       [{ type: "Feature", geometry: { type: "LineString", coordinates: tramo }, properties: {} }] : [] });
     $("gps-det").textContent = nota;
-    if (!centrado) { mapa.jumpTo({ center: [lon, lat], zoom: 14 }); centrado = true; }
+    if (centradoEn !== clave) { mapa.jumpTo({ center: [lon, lat], zoom: 14 }); centradoEn = clave; }
   };
   if (mapaListo) hacer(); else pendienteMapa = hacer;
 }
-
-// ---------------------- Ciclo ----------------------
-let cargadoDesde = Infinity;
-async function refrescar() {
-  try {
-    const necesita = Date.now() - rangoH * 3600e3;
-    if (necesita < cargadoDesde) {             // primera carga o rango más largo
-      await cargar(necesita);
-      cargadoDesde = necesita;
-    } else {                                   // solo lo nuevo (con 10 min de margen por filas atrasadas)
-      const todas = ordenadas();
-      const ult = todas.length ? todas[todas.length - 1].ms : necesita;
-      await cargar(Math.max(necesita, ult - 10 * 60000));
-    }
-  } catch (e) {
-    $("aviso").textContent = "Error al leer la hoja: " + e.message;
-    $("aviso").style.display = "block";
-  }
-  const todas = ordenadas();
-  const u = todas[todas.length - 1];
-  const color = pintarEstado(u);
-  pintarKpis(u);
-  pintarGraficos(todas);
-  pintarMapa(todas, color);
-  $("refresco").textContent = "Revisado " + fmtHora.format(new Date()).split(" ").pop();
+async function refrescarVivo() {
+  const clave = vista;
+  try { await asegurar(clave, rangoH); } catch (e) { errores[clave].push(e.message); }
+  if (vista !== clave) return;
+  mostrarAvisos("aviso", [clave]);
+  const todas = ordenadas(clave), color = pintarEstado(clave);
+  pintarKpis(clave, todas[todas.length - 1]);
+  pintarGraficos(clave, todas);
+  pintarMapa(clave, todas, color);
+  mapa.resize();
 }
 
+// ---------------------- Estadística ----------------------
+const media = a => a.length ? a.reduce((s, v) => s + v, 0) / a.length : null;
+function cuantil(a, q) {
+  if (!a.length) return null;
+  const s = [...a].sort((x, y) => x - y), i = (s.length - 1) * q, lo = Math.floor(i), hi = Math.ceil(i);
+  return s[lo] + (s[hi] - s[lo]) * (i - lo);
+}
+const mediana = a => cuantil(a, 0.5);
+const desv = a => { const m = media(a); return a.length > 1 ? Math.sqrt(a.reduce((s, v) => s + (v - m) ** 2, 0) / (a.length - 1)) : null; };
+function regresion(x, y) {
+  const n = x.length; if (n < 3) return { r: null, a: null, b: null };
+  const mx = media(x), my = media(y);
+  let sxy = 0, sxx = 0, syy = 0;
+  for (let i = 0; i < n; i++) { sxy += (x[i] - mx) * (y[i] - my); sxx += (x[i] - mx) ** 2; syy += (y[i] - my) ** 2; }
+  if (!sxx || !syy) return { r: null, a: null, b: null };
+  const a = sxy / sxx;
+  return { r: sxy / Math.sqrt(sxx * syy), a, b: my - a * mx };
+}
+const VARS = {
+  pm25: { nombre: "PM2.5", unidad: "µg/m³", dec: 1, tol: v => Math.max(5, 0.2 * Math.abs(v)), pm: true },
+  pm10: { nombre: "PM10", unidad: "µg/m³", dec: 1, tol: v => Math.max(5, 0.2 * Math.abs(v)), pm: true },
+  pm1:  { nombre: "PM1", unidad: "µg/m³", dec: 1, tol: v => Math.max(5, 0.2 * Math.abs(v)), pm: true },
+  temp: { nombre: "Temperatura", unidad: "°C", dec: 2, tol: () => 1 },
+  hum:  { nombre: "Humedad", unidad: "%", dec: 1, tol: () => 5 },
+};
+function campo44(v) {   // qué columna de HP44 se compara según el selector
+  const base = $("sel-base").value;
+  if (base === "mediana") return v + "_med";
+  if (base === "corr" && VARS[v].pm) return v + "_corr";
+  return v;
+}
+const claveMinuto = r => Math.round(r.ms / 60000);            // HP44: fila ya alineada al minuto
+const claveMinuto30 = r => Math.floor(r.ms / 60000) + 1;      // HP30: lectura instantánea -> fila de HP44 de ese minuto
+
+const MARGEN_LLEGADA_MIN = 3;   // los equipos suben su fila con unos minutos de retraso: no contar esos minutos como faltantes
+function ventanaComp() {
+  const fin = Date.now() - MARGEN_LLEGADA_MIN * 60000;
+  const ini = Math.max(rangoComp ? fin - rangoComp * 3600e3 : 0, INICIO_COMPARACION_UTC);
+  return { ini, fin };
+}
+function calidad(filas, ini, fin, esInst) {
+  const minutosEsperados = Math.max(1, Math.round((fin - ini) / 60000));
+  const claves = filas.map(esInst ? claveMinuto30 : claveMinuto);
+  const unicos = [...new Set(claves)].sort((a, b) => a - b);
+  // huecos (incluye inicio y fin de la ventana)
+  const bordes = [Math.round(ini / 60000), ...unicos, Math.round(fin / 60000)];
+  let huecos = 0, mayor = 0, perdidos = 0;
+  for (let i = 1; i < bordes.length; i++) {
+    const g = bordes[i] - bordes[i - 1];
+    if (g > HUECO_MIN) { huecos++; perdidos += g - 1; }
+    mayor = Math.max(mayor, g - 1);
+  }
+  const intervalos = [];
+  for (let i = 1; i < filas.length; i++) intervalos.push((filas[i].ms - filas[i - 1].ms) / 1000);
+  const pm = filas.map(r => r.pm25);
+  const validos = pm.filter(v => v != null);
+  const q1 = cuantil(validos, 0.25), q3 = cuantil(validos, 0.75), lim = q3 + 3 * (q3 - q1);
+  let pegados = 0, run = 1;
+  for (let i = 1; i <= pm.length; i++) {
+    if (i < pm.length && pm[i] != null && pm[i] === pm[i - 1]) run++;
+    else { if (run >= 10) pegados += run; run = 1; }
+  }
+  const orden = filas.filter(r => r.pm1 != null && r.pm25 != null && r.pm10 != null && (r.pm1 > r.pm25 || r.pm25 > r.pm10)).length;
+  const fueraTH = filas.filter(r => (r.temp != null && (r.temp < -20 || r.temp > 60)) || (r.hum != null && (r.hum < 0 || r.hum > 100))).length;
+  const sinTH = filas.filter(r => r.temp == null || r.hum == null).length;
+  const n = filas.length || 1;
+  return {
+    filas: filas.length, minutosEsperados, minutosConDato: unicos.length,
+    completitud: Math.min(1, unicos.length / minutosEsperados),
+    duplicados: claves.length - unicos.length, huecos, mayorHueco: mayor, perdidos,
+    intMediana: mediana(intervalos), intRegular: intervalos.length ? intervalos.filter(s => s >= 50 && s <= 70).length / intervalos.length : null,
+    faltantesPM: pm.filter(v => v == null).length / n, cerosPM: pm.filter(v => v === 0).length / n,
+    pegados: pegados / n, atipicos: validos.length > 20 ? validos.filter(v => v > lim).length / n : null,
+    ordenPM: orden / n, sinTH: sinTH / n, fueraTH: fueraTH / n,
+    csq: media(filas.map(r => r.csq).filter(v => v != null && v !== 99)),
+    pm25Media: media(validos), pm25Mediana: mediana(validos),
+  };
+}
+function emparejar(f44, f30, ini, fin) {
+  const m44 = new Map();
+  for (const r of f44) m44.set(claveMinuto(r), r);
+  const pares = [];
+  const usados = new Set();
+  for (const r of f30) {
+    const k = claveMinuto30(r);
+    if (usados.has(k)) continue;               // si HP30 mandó 2 lecturas en el mismo minuto, se usa la primera
+    const a = m44.get(k);
+    if (a) { pares.push({ k, ms: k * 60000, a, b: r }); usados.add(k); }
+  }
+  return pares;
+}
+function acuerdo(pares, v) {
+  const c44 = campo44(v);
+  const p = pares.filter(x => x.a[c44] != null && x.b[v] != null);
+  const A = p.map(x => x.a[c44]), B = p.map(x => x.b[v]), D = p.map(x => x.b[v] - x.a[c44]);
+  const reg = regresion(A, B);
+  // promedios horarios
+  const porHora = new Map();
+  for (const x of p) {
+    const h = Math.floor(x.ms / 3600e3);
+    if (!porHora.has(h)) porHora.set(h, { a: [], b: [] });
+    porHora.get(h).a.push(x.a[c44]); porHora.get(h).b.push(x.b[v]);
+  }
+  const horas = [...porHora.values()].filter(h => h.a.length >= 30);
+  const regH = regresion(horas.map(h => media(h.a)), horas.map(h => media(h.b)));
+  return {
+    n: p.length, campo: c44, A, B, D, pares: p,
+    mediaA: media(A), mediaB: media(B), medianaA: mediana(A), medianaB: mediana(B),
+    sesgo: media(D), sdD: desv(D), mae: media(D.map(Math.abs)), rmse: D.length ? Math.sqrt(media(D.map(d => d * d))) : null,
+    r: reg.r, a: reg.a, b: reg.b, rHora: horas.length >= 3 ? regH.r : null, nHoras: horas.length,
+    tol: p.length ? p.filter(x => Math.abs(x.b[v] - x.a[c44]) <= VARS[v].tol(x.a[c44])).length / p.length : null,
+    difRel: media(A) ? media(D) / media(A) : null,
+  };
+}
+function promediar(filas, campo, min) {   // promedios por bloques de "min" minutos (para graficar)
+  if (min <= 1) return filas.filter(r => r[campo] != null).map(r => ({ ms: r.ms, v: r[campo] }));
+  const g = new Map();
+  for (const r of filas) {
+    if (r[campo] == null) continue;
+    const k = Math.floor(r.ms / (min * 60000));
+    if (!g.has(k)) g.set(k, []);
+    g.get(k).push(r[campo]);
+  }
+  return [...g.entries()].sort((a, b) => a[0] - b[0]).map(([k, vs]) => ({ ms: (k + 0.5) * min * 60000, v: media(vs) }));
+}
+function serieProm(puntos, min) {
+  const x = [], y = []; let prev = null;
+  const hueco = Math.max(HUECO_MIN, min * 1.5) * 60000;
+  for (const p of puntos) {
+    if (prev != null && p.ms - prev > hueco) { x.push(isoChile(prev + 60000)); y.push(null); }
+    x.push(isoChile(p.ms)); y.push(p.v); prev = p.ms;
+  }
+  return { x, y };
+}
+
+// ---------------------- Vista comparación ----------------------
+const cls = (bueno, v, umbralOk, umbralMal, mayorEsMejor = true) => {
+  if (v == null || !isFinite(v)) return "";
+  if (mayorEsMejor) return v >= umbralOk ? "ok" : v < umbralMal ? "mal" : "med";
+  return v <= umbralOk ? "ok" : v > umbralMal ? "mal" : "med";
+};
+function calificarR(r) {
+  if (r == null) return "sin datos suficientes";
+  if (r >= 0.9) return "excelente"; if (r >= 0.75) return "buena";
+  if (r >= 0.5) return "moderada"; return "baja";
+}
+
+async function refrescarComp() {
+  try { await Promise.all([asegurar("hp44", rangoComp), asegurar("hp30", rangoComp)]); }
+  catch (e) { errores.hp44.push(e.message); }
+  if (vista !== "comparar") return;
+  mostrarAvisos("aviso-comp", ["hp44", "hp30"]);
+  const { ini, fin } = ventanaComp();
+  const f44 = ordenadas("hp44").filter(r => r.ms >= ini && r.ms <= fin);
+  const f30 = ordenadas("hp30").filter(r => r.ms >= ini && r.ms <= fin);
+  $("ventana-comp").textContent = `Ventana: ${fmtHora.format(new Date(ini))} → ${fmtHora.format(new Date(fin))}`;
+
+  // estado de cada equipo en la cabecera
+  const e44 = estadoDe(ordenadas("hp44").at(-1)), e30 = estadoDe(ordenadas("hp30").at(-1));
+  $("estado").querySelector(".dot").style.background = e44.color === e30.color ? e44.color : "#e6a100";
+  $("estado").querySelector("span:last-child").textContent = `HP44: ${e44.texto} · HP30: ${e30.texto}`;
+  $("ultima").textContent = "";
+
+  const q44 = calidad(f44, ini, fin, false), q30 = calidad(f30, ini, fin, true);
+  const pares = emparejar(f44, f30, ini, fin);
+  const ac = Object.fromEntries(Object.keys(VARS).map(v => [v, acuerdo(pares, v)]));
+
+  pintarDuo(q44, q30, ac, pares);
+  pintarTablaAcuerdo(ac);
+  pintarTablaCalidad(q44, q30);
+  pintarResumen(q44, q30, ac, pares, ini, fin);
+  pintarGraficosComp(f44, f30, ac, ini, fin);
+}
+
+function pintarDuo(q44, q30, ac, pares) {
+  const p = ac.pm25;
+  const lado = (eti, v, c) => `<div class="lado"><span class="${c}">${eti}</span><span>${v}</span></div>`;
+  $("duo").innerHTML = `
+    <div class="card"><h2>Completitud</h2>
+      ${lado("HP44", `<b class="${cls(1, q44.completitud, .95, .8)}">${pct(q44.completitud)}</b>`, "c44")}
+      ${lado("HP30", `<b class="${cls(1, q30.completitud, .95, .8)}">${pct(q30.completitud)}</b>`, "c30")}
+      <div class="det">minutos con dato / minutos de la ventana</div></div>
+    <div class="card"><h2>PM2.5 promedio</h2>
+      ${lado("HP44", `<b>${f(p.mediaA, 1)}</b> µg/m³`, "c44")}
+      ${lado("HP30", `<b>${f(p.mediaB, 1)}</b> µg/m³`, "c30")}
+      <div class="det">en ${f(p.n)} minutos emparejados · medianas ${f(p.medianaA, 1)} / ${f(p.medianaB, 1)}</div></div>
+    <div class="card"><h2>Diferencia PM2.5</h2>
+      <div class="valor">${p.sesgo == null ? "—" : (p.sesgo > 0 ? "+" : "") + f(p.sesgo, 1)} <small style="font-size:13px;color:var(--muted)">µg/m³</small></div>
+      <div class="det">sesgo HP30 − HP44 (${p.difRel == null ? "—" : (p.difRel > 0 ? "+" : "") + pct(p.difRel, 0)}) · MAE ${f(p.mae, 1)}</div></div>
+    <div class="card"><h2>Correlación PM2.5</h2>
+      <div class="valor ${cls(1, p.r, .9, .5)}">${f(p.r, 2)}</div>
+      <div class="det">r por minuto (${calificarR(p.r)}) · r horario ${f(p.rHora, 2)}</div></div>`;
+}
+
+function pintarTablaAcuerdo(ac) {
+  const fila = v => {
+    const a = ac[v], u = VARS[v].unidad, d = VARS[v].dec;
+    const s = x => x == null ? "—" : (x > 0 ? "+" : "") + f(x, d);
+    return `<tr><td><b>${VARS[v].nombre}</b> <span style="color:var(--muted)">${u}</span></td>
+      <td>${f(a.n)}</td><td class="c44">${f(a.mediaA, d)}</td><td class="c30">${f(a.mediaB, d)}</td>
+      <td class="c44">${f(a.medianaA, d)}</td><td class="c30">${f(a.medianaB, d)}</td>
+      <td>${s(a.sesgo)}</td><td>${f(a.mae, d)}</td><td>${f(a.rmse, d)}</td>
+      <td class="${cls(1, a.r, .9, .5)}">${f(a.r, 3)}</td><td class="${cls(1, a.rHora, .9, .5)}">${f(a.rHora, 3)}</td>
+      <td>${f(a.a, 2)}</td><td>${s(a.b)}</td><td class="${cls(1, a.tol, .8, .5)}">${pct(a.tol, 0)}</td></tr>`;
+  };
+  const base = { media: "media", mediana: "mediana", corr: "corregido" }[$("sel-base").value];
+  $("tabla-acuerdo").innerHTML = `<table class="t"><thead><tr><th>Variable</th><th>Pares</th>
+    <th class="c44">Media HP44</th><th class="c30">Media HP30</th><th class="c44">Mediana HP44</th><th class="c30">Mediana HP30</th>
+    <th>Sesgo</th><th>MAE</th><th>RMSE</th><th>r</th><th>r horario</th><th>Pendiente</th><th>Intercepto</th><th>Dentro de tolerancia</th>
+    </tr></thead><tbody>${Object.keys(VARS).map(fila).join("")}</tbody></table>
+    <div class="nota">HP44 comparado con su <b>${base}</b> del minuto${base === "corregido" ? " (solo PM; temperatura y humedad usan la media)" : ""}; HP30 con su lectura instantánea.</div>`;
+}
+
+function pintarTablaCalidad(a, b) {
+  const filas = [
+    ["sep", "Completitud"],
+    ["Minutos con dato", f(a.minutosConDato) + " / " + f(a.minutosEsperados), f(b.minutosConDato) + " / " + f(b.minutosEsperados)],
+    ["Completitud", pct(a.completitud), pct(b.completitud), a.completitud, b.completitud, true],
+    ["Huecos de más de " + HUECO_MIN + " min", f(a.huecos), f(b.huecos), a.huecos, b.huecos, false],
+    ["Minutos perdidos en huecos", f(a.perdidos), f(b.perdidos), a.perdidos, b.perdidos, false],
+    ["Hueco más largo", f(a.mayorHueco) + " min", f(b.mayorHueco) + " min", a.mayorHueco, b.mayorHueco, false],
+    ["Filas duplicadas en un mismo minuto", f(a.duplicados), f(b.duplicados), a.duplicados, b.duplicados, false],
+    ["sep", "Regularidad del envío"],
+    ["Intervalo típico entre filas (mediana)", f(a.intMediana, 0) + " s", f(b.intMediana, 0) + " s"],
+    ["Intervalos entre 50 y 70 s", pct(a.intRegular), pct(b.intRegular), a.intRegular, b.intRegular, true],
+    ["sep", "Calidad de PM2.5"],
+    ["Sin valor (NA)", pct(a.faltantesPM), pct(b.faltantesPM), a.faltantesPM, b.faltantesPM, false],
+    ["Valor 0", pct(a.cerosPM), pct(b.cerosPM), a.cerosPM, b.cerosPM, false],
+    ["Valor pegado (≥10 min iguales)", pct(a.pegados), pct(b.pegados), a.pegados, b.pegados, false],
+    ["Atípicos (> Q3 + 3·IQR)", pct(a.atipicos), pct(b.atipicos), a.atipicos, b.atipicos, false],
+    ["Orden PM1 ≤ PM2.5 ≤ PM10 no se cumple", pct(a.ordenPM), pct(b.ordenPM), a.ordenPM, b.ordenPM, false],
+    ["sep", "Temperatura / humedad y señal"],
+    ["Sin temperatura o humedad", pct(a.sinTH), pct(b.sinTH), a.sinTH, b.sinTH, false],
+    ["Fuera de rango físico", pct(a.fueraTH), pct(b.fueraTH), a.fueraTH, b.fueraTH, false],
+    ["Señal celular promedio (CSQ, 0–31)", f(a.csq, 1), f(b.csq, 1), a.csq, b.csq, true],
+  ];
+  const mejor = (x, y, mayor) => {
+    if (x == null || y == null || !isFinite(x) || !isFinite(y) || Math.abs(x - y) < 1e-9) return ["", ""];
+    return (mayor ? x > y : x < y) ? ["ok", ""] : ["", "ok"];
+  };
+  $("tabla-calidad").innerHTML = `<table class="t"><thead><tr><th>Indicador</th><th class="c44">HP44 (firmware nuevo)</th>
+    <th class="c30">HP30 (firmware antiguo)</th></tr></thead><tbody>${filas.map(r => {
+      if (r[0] === "sep") return `<tr class="sep"><td colspan="3">${r[1]}</td></tr>`;
+      const [c1, c2] = r.length > 3 ? mejor(r[3], r[4], r[5]) : ["", ""];
+      return `<tr><td>${r[0]}</td><td class="${c1}">${r[1]}</td><td class="${c2}">${r[2]}</td></tr>`;
+    }).join("")}</tbody></table><div class="nota">En verde, el equipo que sale mejor en cada indicador.</div>`;
+}
+
+function pintarResumen(q44, q30, ac, pares, ini, fin) {
+  const horas = (fin - ini) / 3600e3, p = ac.pm25;
+  if (!pares.length) {
+    $("resumen").innerHTML = `Todavía no hay minutos en que ambos equipos tengan dato en esta ventana
+      (${f(horas, 1)} h). HP44: ${f(q44.filas)} filas · HP30: ${f(q30.filas)} filas.`;
+    return;
+  }
+  const items = [];
+  const masComp = q44.completitud >= q30.completitud ? ["HP44", q44, q30] : ["HP30", q30, q44];
+  items.push(`<b>Completitud:</b> ${masComp[0]} registró ${pct(masComp[1].completitud)} de los minutos y el otro
+    ${pct(masComp[2].completitud)}. Huecos: HP44 ${f(q44.huecos)} (mayor ${f(q44.mayorHueco)} min), HP30 ${f(q30.huecos)} (mayor ${f(q30.mayorHueco)} min).`);
+  if (p.n) {
+    const dir = p.sesgo > 0 ? "más alto" : "más bajo";
+    items.push(`<b>PM2.5:</b> en ${f(p.n)} minutos emparejados, HP30 marca en promedio ${f(Math.abs(p.sesgo), 1)} µg/m³ ${dir}
+      que HP44 (${f(p.mediaB, 1)} vs ${f(p.mediaA, 1)}; medianas ${f(p.medianaB, 1)} vs ${f(p.medianaA, 1)}).
+      Correlación minuto a minuto ${calificarR(p.r)} (r = ${f(p.r, 2)})${p.rHora != null ? `, y con promedios horarios r = ${f(p.rHora, 2)}` : ""}.
+      ${pct(p.tol, 0)} de los minutos queda dentro de ±5 µg/m³ / ±20 %.`);
+  }
+  const t = ac.temp, h = ac.hum;
+  if (t.n) items.push(`<b>Ambiente (SHT31):</b> temperatura con diferencia media ${(t.sesgo > 0 ? "+" : "") + f(t.sesgo, 2)} °C (r = ${f(t.r, 2)});
+    humedad ${(h.sesgo > 0 ? "+" : "") + f(h.sesgo, 1)} % (r = ${f(h.r, 2)}). Una diferencia constante suele indicar calibración; si cambia con la hora, ubicación o calor interno del equipo.`);
+  const alertas = [];
+  if (q30.cerosPM > 0.05) alertas.push(`HP30 tiene ${pct(q30.cerosPM, 0)} de PM2.5 en 0 (en el firmware antiguo suele significar "sin lectura").`);
+  if (q44.cerosPM > 0.05) alertas.push(`HP44 tiene ${pct(q44.cerosPM, 0)} de PM2.5 en 0.`);
+  if (q30.pegados > 0.05 || q44.pegados > 0.05) alertas.push(`Hay tramos con el valor pegado (HP44 ${pct(q44.pegados, 0)}, HP30 ${pct(q30.pegados, 0)}).`);
+  if (q30.duplicados > 0) alertas.push(`HP30 mandó ${f(q30.duplicados)} veces dos filas en el mismo minuto (su envío no está alineado al reloj).`);
+  if (horas < 6) alertas.push(`La ventana tiene solo ${f(horas, 1)} h: los indicadores todavía son poco estables.`);
+  if (alertas.length) items.push(`<b>Alertas:</b> ${alertas.join(" ")}`);
+  $("resumen").innerHTML = `<ul>${items.map(i => `<li>${i}</li>`).join("")}</ul>`;
+}
+
+function pintarGraficosComp(f44, f30, ac, ini, fin) {
+  const v = varComp, V = VARS[v], a = ac[v], prom = +$("sel-prom").value, c44 = campo44(v);
+  const rangoX = [isoChile(ini), isoChile(fin)];
+  const tit = `${V.nombre} (${V.unidad})`;
+  $("tit-serie").textContent = `${tit} · series superpuestas` + (prom > 1 ? ` (promedios de ${prom === 60 ? "1 h" : prom + " min"})` : "");
+  $("tit-disp").textContent = `Dispersión ${V.nombre}: HP30 vs HP44`;
+  const s44 = serieProm(promediar(f44, c44, prom), prom), s30 = serieProm(promediar(f30, v, prom), prom);
+  Plotly.react("g-serie", [
+    { ...s44, name: "HP44", type: "scatter", mode: "lines", line: { color: EQUIPOS.hp44.color, width: 1.4 }, connectgaps: false },
+    { ...s30, name: "HP30", type: "scatter", mode: "lines", line: { color: EQUIPOS.hp30.color, width: 1.4 }, connectgaps: false },
+  ], { margin: { t: 6, b: 30, l: 45, r: 10 }, xaxis: { type: "date", range: rangoX }, shapes: V.pm ? bandasPM() : [],
+    yaxis: V.pm ? { rangemode: "tozero" } : {}, legend: { orientation: "h", y: 1.12, x: 0 }, hovermode: "x unified" }, cfgPlot);
+
+  // dispersión con 1:1 y recta ajustada
+  const todos = [...a.A, ...a.B];
+  const lo = todos.length ? Math.min(0, ...todos) : 0, hi = todos.length ? Math.max(...todos) * 1.05 : 1;
+  const trD = [
+    { x: a.A, y: a.B, type: "scatter", mode: "markers", name: "minutos", marker: { size: 5, color: "rgba(29,35,48,.35)" },
+      hovertemplate: "HP44 %{x}<br>HP30 %{y}<extra></extra>" },
+    { x: [lo, hi], y: [lo, hi], type: "scatter", mode: "lines", name: "1:1", line: { color: "#9aa0a6", dash: "dot", width: 1 } },
+  ];
+  if (a.a != null) trD.push({ x: [lo, hi], y: [a.a * lo + a.b, a.a * hi + a.b], type: "scatter", mode: "lines",
+    name: `ajuste: y = ${f(a.a, 2)}x ${a.b >= 0 ? "+" : "−"} ${f(Math.abs(a.b), 2)}`, line: { color: EQUIPOS.hp30.color, width: 2 } });
+  Plotly.react("g-disp", trD, { margin: { t: 6, b: 40, l: 50, r: 10 },
+    xaxis: { title: { text: `HP44 ${V.nombre}` }, range: [lo, hi] }, yaxis: { title: { text: `HP30 ${V.nombre}` }, range: [lo, hi] },
+    legend: { orientation: "h", y: 1.12, x: 0 } }, cfgPlot);
+
+  // Bland-Altman
+  const M = a.pares.map(x => (x.a[c44] + x.b[v]) / 2);
+  const sh = [];
+  if (a.sesgo != null && a.sdD != null) for (const [y, d] of [[a.sesgo, "solid"], [a.sesgo + 1.96 * a.sdD, "dot"], [a.sesgo - 1.96 * a.sdD, "dot"]])
+    sh.push({ type: "line", xref: "paper", x0: 0, x1: 1, y0: y, y1: y, line: { color: EQUIPOS.hp30.color, dash: d, width: 1.5 } });
+  sh.push({ type: "line", xref: "paper", x0: 0, x1: 1, y0: 0, y1: 0, line: { color: "#9aa0a6", width: 1 } });
+  Plotly.react("g-ba", [{ x: M, y: a.D, type: "scatter", mode: "markers", marker: { size: 5, color: "rgba(29,35,48,.35)" },
+    hovertemplate: "promedio %{x:.1f}<br>diferencia %{y:.1f}<extra></extra>" }],
+    { margin: { t: 6, b: 40, l: 50, r: 10 }, shapes: sh, showlegend: false,
+      xaxis: { title: { text: `Promedio de ambos (${V.unidad})` } }, yaxis: { title: { text: `HP30 − HP44 (${V.unidad})` } },
+      annotations: a.sesgo == null ? [] : [{ xref: "paper", x: 1, y: a.sesgo, text: `sesgo ${f(a.sesgo, 1)}`, showarrow: false,
+        xanchor: "right", yanchor: "bottom", font: { size: 11, color: EQUIPOS.hp30.color } }] }, cfgPlot);
+
+  // completitud por hora
+  const horaIni = Math.floor(ini / 3600e3), horaFin = Math.floor(fin / 3600e3);
+  const cuenta = (filas, fn) => { const m = new Map(); for (const r of filas) { const k = fn(r); m.set(Math.floor(k / 60), (m.get(Math.floor(k / 60)) || new Set()).add(k)); } return m; };
+  const c4 = cuenta(f44, claveMinuto), c3 = cuenta(f30, claveMinuto30);
+  const X = [], Y4 = [], Y3 = [];
+  for (let h = horaIni; h <= horaFin; h++) {
+    const desdeH = Math.max(h * 3600e3, ini), hastaH = Math.min((h + 1) * 3600e3, fin);
+    const esperados = Math.max(1, Math.round((hastaH - desdeH) / 60000));
+    X.push(isoChile(h * 3600e3 + 1800e3));
+    Y4.push(Math.min(100, 100 * ((c4.get(h)?.size) || 0) / esperados));
+    Y3.push(Math.min(100, 100 * ((c3.get(h)?.size) || 0) / esperados));
+  }
+  Plotly.react("g-comp", [
+    { x: X, y: Y4, type: "bar", name: "HP44", marker: { color: EQUIPOS.hp44.color } },
+    { x: X, y: Y3, type: "bar", name: "HP30", marker: { color: EQUIPOS.hp30.color } },
+  ], { barmode: "group", margin: { t: 6, b: 30, l: 40, r: 10 }, yaxis: { range: [0, 105], ticksuffix: " %" },
+    xaxis: { type: "date" }, legend: { orientation: "h", y: 1.12, x: 0 }, bargap: 0.15 }, cfgPlot);
+
+  // distribución
+  Plotly.react("g-box", [
+    { y: f44.map(r => r[c44]).filter(x => x != null), type: "box", name: "HP44", marker: { color: EQUIPOS.hp44.color }, boxmean: true },
+    { y: f30.map(r => r[v]).filter(x => x != null), type: "box", name: "HP30", marker: { color: EQUIPOS.hp30.color }, boxmean: true },
+  ], { margin: { t: 6, b: 30, l: 45, r: 10 }, showlegend: false, yaxis: { title: { text: tit } } }, cfgPlot);
+
+  // diferencia en el tiempo
+  const difFilas = a.pares.map(x => ({ ms: x.ms, d: x.b[v] - x.a[c44] }));
+  const sd = serieProm(promediar(difFilas, "d", prom), prom);
+  Plotly.react("g-dif", [{ ...sd, type: "scatter", mode: "lines", name: "HP30 − HP44", line: { color: "#1d2330", width: 1.3 }, connectgaps: false }],
+    { margin: { t: 6, b: 30, l: 45, r: 10 }, xaxis: { type: "date", range: rangoX }, showlegend: false,
+      yaxis: { title: { text: V.unidad }, zeroline: true },
+      shapes: [{ type: "line", xref: "paper", x0: 0, x1: 1, y0: 0, y1: 0, line: { color: "#9aa0a6", width: 1 } }] }, cfgPlot);
+}
+
+// ---------------------- Navegación y ciclo ----------------------
+function cambiarVista() {
+  const h = location.hash.replace("#", "");
+  vista = ["hp44", "hp30", "comparar"].includes(h) ? h : "hp44";
+  document.querySelectorAll("#pestanas a").forEach(a => a.classList.toggle("on", a.dataset.v === vista));
+  const comp = vista === "comparar";
+  $("vista-vivo").classList.toggle("oculto", comp);
+  $("vista-comp").classList.toggle("oculto", !comp);
+  $("titulo").textContent = comp ? "HIRI PRO · Comparación HP30 vs HP44" : `HIRI PRO ${vista.slice(2)} · Monitoreo en vivo`;
+  $("subtitulo").textContent = comp ? "Completitud, calidad y concordancia entre el firmware antiguo (HP30) y el nuevo (HP44)"
+    : (EQUIPOS[vista].tipo === "instantaneo" ? "Una lectura instantánea por envío (firmware antiguo)" : "Media y mediana de cada minuto (firmware nuevo)");
+  document.title = comp ? "HIRI PRO · Comparación HP30 vs HP44" : `HIRI PRO ${vista.slice(2)} · En vivo`;
+  refrescar();
+}
+async function refrescar() {
+  if (vista === "comparar") await refrescarComp(); else await refrescarVivo();
+  $("refresco").textContent = "Revisado " + fmtHora.format(new Date()).split(" ").pop();
+}
 $("rangos").addEventListener("click", e => {
   const b = e.target.closest("button"); if (!b) return;
   document.querySelectorAll("#rangos button").forEach(x => x.classList.toggle("on", x === b));
-  rangoH = +b.dataset.h;
-  refrescar();
+  rangoH = +b.dataset.h; refrescar();
 });
+$("rangos-comp").addEventListener("click", e => {
+  const b = e.target.closest("button"); if (!b) return;
+  document.querySelectorAll("#rangos-comp button").forEach(x => x.classList.toggle("on", x === b));
+  rangoComp = +b.dataset.h; refrescar();
+});
+$("sel-var").addEventListener("click", e => {
+  const b = e.target.closest("button"); if (!b) return;
+  document.querySelectorAll("#sel-var button").forEach(x => x.classList.toggle("on", x === b));
+  varComp = b.dataset.v; refrescar();
+});
+$("sel-base").addEventListener("change", refrescar);
+$("sel-prom").addEventListener("change", refrescar);
+window.addEventListener("hashchange", cambiarVista);
 
-refrescar();
+cambiarVista();
 setInterval(refrescar, REFRESCO_MS);
-// el reloj de "hace X min" avanza aunque no lleguen datos
-setInterval(() => { const t = ordenadas(); pintarEstado(t[t.length - 1]); }, 15000);
+setInterval(() => { if (vista !== "comparar") pintarEstado(vista); }, 15000);
 </script>
 </body>
 </html>

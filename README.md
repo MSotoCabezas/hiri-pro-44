@@ -1,12 +1,24 @@
-# Dashboard HIRI PRO 44 en vivo
+# Dashboard HIRI PRO en vivo (HP44 y HP30) y comparación
 
 **🔗 Ver el dashboard:** https://msotocabezas.github.io/hiri-pro-44/
 
-Página estática que muestra minuto a minuto las mediciones del equipo HIRI PRO 44. **No usa servidor ni
-base de datos**: el navegador lee directo la hoja de Google «HIRI PRO 44 - Mediciones» (la copia que el
-equipo manda cada minuto) y se refresca sola cada 60 s.
+Página estática con tres pestañas:
 
-Muestra:
+- **HP44 en vivo** (`#hp44`): firmware nuevo, media y mediana de cada minuto.
+- **HP30 en vivo** (`#hp30`): firmware antiguo 0.3.9.8, una lectura instantánea por envío (pestaña `HP30_ANTIGUO` de la hoja).
+- **Comparación HP30 vs HP44** (`#comparar`): completitud, regularidad del envío, calidad de datos (NA, ceros,
+  valores pegados, atípicos, orden PM1 ≤ PM2.5 ≤ PM10), concordancia (sesgo, MAE, RMSE, r por minuto y por hora,
+  recta de ajuste, % dentro de tolerancia) para PM1, PM2.5, PM10, temperatura y humedad, con series superpuestas,
+  dispersión, Bland-Altman, completitud por hora, distribución y diferencia en el tiempo. Se puede elegir si HP44
+  aporta su media, su mediana o su PM corregido.
+
+Para comparar, cada lectura de HP30 se empareja con la fila de HP44 del minuto que la contiene (la fila hh:mm de
+HP44 es el promedio de hh:mm−1 a hh:mm). La comparación parte en `INICIO_COMPARACION_UTC` (14-12-2026 23:38, hora de Chile).
+
+**No usa servidor ni base de datos**: el navegador lee directo la hoja de Google «HIRI PRO 44 - Mediciones»
+(la copia que los equipos mandan cada minuto) y se refresca sola cada 60 s.
+
+La vista en vivo muestra:
 - PM2.5, PM10 y PM1 (media y mediana del minuto), con la categoría BUENA/REGULAR/MALA/MUY MALA de la pantalla del equipo.
 - Temperatura y humedad (SHT31), señal (CSQ), satélites y batería.
 - Estado: En línea / Atrasado (>3 min sin datos) / Inactivo (>2 h).
@@ -41,6 +53,8 @@ Si falta el mes actual, el dashboard muestra un aviso amarillo.
 | `UBICACION_LAB` | Base del equipo (se muestra si no hay fix de GPS en el periodo cargado). |
 | `MIN_ACTIVO` / `HORAS_INACTIVO` | Umbrales de "Atrasado" e "Inactivo". |
 | `REFRESCO_MS` | Cada cuánto se consulta la hoja (60 s). |
+| `EQUIPOS` | Pestaña y nombres de columna de cada equipo (para agregar otro equipo, copiar una entrada). |
+| `INICIO_COMPARACION_UTC` | Desde cuándo se compara HP30 con HP44. |
 
 Para editar: en github.com abre `index.html` → lápiz → cambia → **Commit changes**. GitHub Pages lo
 publica solo en ~1 minuto (se publica desde la rama `main`, carpeta raíz).
