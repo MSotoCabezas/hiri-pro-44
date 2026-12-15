@@ -244,7 +244,8 @@
   <section class="card ancho">
     <h2>Diferencia en el tiempo (HP30 − HP44)</h2>
     <div id="g-dif" class="g"></div>
-    <div class="nota">Sirve para ver si la diferencia depende de la hora del día, la temperatura o la humedad (deriva).</div>
+    <div class="nota">Sirve para ver si la diferencia depende de la hora del día, la temperatura o la humedad (deriva).
+      En todos los gráficos de tiempo, un minuto (o bloque) sin dato válido queda en blanco: las líneas nunca unen datos faltantes.</div>
   </section>
 </main>
 
@@ -280,7 +281,7 @@ const OBLIGATORIAS = ["fecha_utc", "pm25"];
 const REFRESCO_MS = 60 * 1000;
 const MIN_ACTIVO = 3;        // minutos sin dato para pasar a "Atrasado"
 const HORAS_INACTIVO = 2;    // horas sin dato para pasar a "Inactivo"
-const HUECO_MIN = 3;         // más de 3 min entre filas = corte en el gráfico y "hueco" en completitud
+const HUECO_MIN = 3;         // más de 3 min seguidos sin dato = "hueco" en la tabla de completitud (los gráficos cortan en cualquier minuto faltante)
 // Inicio de la comparación (HP30 empezó a copiar a la hoja el 14-12-2026 23:38 hora de Chile = 02:38 UTC).
 const INICIO_COMPARACION_UTC = Date.UTC(2026, 11, 15, 2, 38);
 // Base de HP44: mediana de 943 lecturas GPS detenido en "Copia de HIRI PRO 44 - Mediciones" (11-12 y 12-12-2026).
@@ -443,13 +444,22 @@ function pintarKpis(clave, u) {
   const bat = u?.bat == null ? "—" : (u.bat === 0 ? "USB" : `${f(u.bat, 2)} V`);
   $("k-eq-det").textContent = `satélites ${f(u?.sats)} · batería ${bat}`;
 }
-function serie(filas, campo, huecoMin = HUECO_MIN) {   // inserta null en los huecos para cortar la línea
-  const x = [], y = [];
-  let prev = null;
+// Serie sobre una grilla fija de minutos (o bloques de "prom" minutos) entre ini y fin.
+// Todo minuto/bloque sin dato válido queda como null: la línea se corta y el faltante se ve. Nunca se rellena.
+function serieGrilla(filas, campo, claveFn, ini, fin, prom = 1) {
+  const bloques = new Map();
   for (const r of filas) {
-    if (prev && r.ms - prev > huecoMin * 60000) { x.push(isoChile(prev + 60000)); y.push(null); }
-    x.push(isoChile(r.ms)); y.push(r[campo]);
-    prev = r.ms;
+    if (r[campo] == null) continue;
+    const b = Math.floor(claveFn(r) / prom);
+    if (!bloques.has(b)) bloques.set(b, []);
+    bloques.get(b).push(r[campo]);
+  }
+  const x = [], y = [];
+  const b0 = Math.floor(Math.ceil(ini / 60000) / prom), b1 = Math.floor(Math.floor(fin / 60000) / prom);
+  for (let b = b0; b <= b1; b++) {
+    const ms = prom === 1 ? b * 60000 : Math.min(fin, Math.max(ini, (b * prom + prom / 2) * 60000));
+    const vs = bloques.get(b);
+    x.push(isoChile(ms)); y.push(vs ? media(vs) : null);
   }
   return { x, y };
 }
@@ -466,10 +476,13 @@ function pintarGraficos(clave, todas) {
   const eq = EQUIPOS[clave], desde = Date.now() - rangoH * 3600e3;
   const d = todas.filter(r => r.ms >= desde);
   const rangoX = [isoChile(desde), isoChile(Date.now())];
-  const trazas = [{ ...serie(d, "pm25"), name: eq.tipo === "instantaneo" ? "Lectura" : "Media del minuto",
-    type: "scatter", mode: "lines", line: { color: "#1d2330", width: 1.3 }, connectgaps: false }];
-  if (eq.cols.pm25_med) trazas.push({ ...serie(d, "pm25_med"), name: "Mediana del minuto", type: "scatter", mode: "lines",
-    line: { color: eq.color, width: 1.3 }, connectgaps: false });
+  const fnK = eq.tipo === "instantaneo" ? claveMinuto30 : claveMinuto, ahora = Date.now();
+  const sg = c => serieGrilla(d, c, fnK, desde, ahora);
+  const mk = { size: rangoH <= 24 ? 3 : 2 };   // marcador: un minuto aislado entre faltantes también se ve
+  const trazas = [{ ...sg("pm25"), name: eq.tipo === "instantaneo" ? "Lectura" : "Media del minuto",
+    type: "scatter", mode: "lines+markers", marker: { ...mk, color: "#1d2330" }, line: { color: "#1d2330", width: 1.3 }, connectgaps: false }];
+  if (eq.cols.pm25_med) trazas.push({ ...sg("pm25_med"), name: "Mediana del minuto", type: "scatter", mode: "lines+markers",
+    marker: { ...mk, color: eq.color }, line: { color: eq.color, width: 1.3 }, connectgaps: false });
   const ymax = Math.max(20, maxDe(trazas.map(t => t.y))) * 1.1;
   Plotly.react("grafico-pm", trazas, {
     margin: { t: 6, b: 30, l: 40, r: 10 }, shapes: bandasPM(ymax),
@@ -477,8 +490,8 @@ function pintarGraficos(clave, todas) {
     legend: { orientation: "h", y: 1.12, x: 0 }, hovermode: "x unified",
   }, cfgPlot);
   Plotly.react("grafico-amb", [
-    { ...serie(d, "temp"), name: "Temperatura (°C)", type: "scatter", mode: "lines", line: { color: "#d9480f", width: 1.3 }, connectgaps: false },
-    { ...serie(d, "hum"), name: "Humedad (%)", type: "scatter", mode: "lines", yaxis: "y2", line: { color: "#2b7bd6", width: 1.3 }, connectgaps: false },
+    { ...sg("temp"), name: "Temperatura (°C)", type: "scatter", mode: "lines+markers", marker: { ...mk, color: "#d9480f" }, line: { color: "#d9480f", width: 1.3 }, connectgaps: false },
+    { ...sg("hum"), name: "Humedad (%)", type: "scatter", mode: "lines+markers", marker: { ...mk, color: "#2b7bd6" }, yaxis: "y2", line: { color: "#2b7bd6", width: 1.3 }, connectgaps: false },
   ], {
     margin: { t: 6, b: 30, l: 40, r: 40 }, xaxis: { type: "date", range: rangoX },
     yaxis: { title: { text: "°C" } }, yaxis2: { title: { text: "%" }, overlaying: "y", side: "right", range: [0, 100] },
@@ -650,26 +663,6 @@ function acuerdo(pares, v) {
     difRel: media(A) ? media(D) / media(A) : null,
   };
 }
-function promediar(filas, campo, min) {   // promedios por bloques de "min" minutos (para graficar)
-  if (min <= 1) return filas.filter(r => r[campo] != null).map(r => ({ ms: r.ms, v: r[campo] }));
-  const g = new Map();
-  for (const r of filas) {
-    if (r[campo] == null) continue;
-    const k = Math.floor(r.ms / (min * 60000));
-    if (!g.has(k)) g.set(k, { t: [], v: [] });
-    g.get(k).t.push(r.ms); g.get(k).v.push(r[campo]);
-  }
-  return [...g.entries()].sort((a, b) => a[0] - b[0]).map(([, b]) => ({ ms: media(b.t), v: media(b.v) }));
-}
-function serieProm(puntos, min) {
-  const x = [], y = []; let prev = null;
-  const hueco = Math.max(HUECO_MIN, min * 1.5) * 60000;
-  for (const p of puntos) {
-    if (prev != null && p.ms - prev > hueco) { x.push(isoChile(prev + 60000)); y.push(null); }
-    x.push(isoChile(p.ms)); y.push(p.v); prev = p.ms;
-  }
-  return { x, y };
-}
 
 // ---------------------- Vista comparación ----------------------
 const cls = (bueno, v, umbralOk, umbralMal, mayorEsMejor = true) => {
@@ -825,7 +818,7 @@ function pintarGraficosComp(f44, f30, ac, ini, fin) {
   const tit = `${V.nombre} (${V.unidad})`;
   $("tit-serie").textContent = `${tit} · series superpuestas` + (prom > 1 ? ` (promedios de ${prom === 60 ? "1 h" : prom + " min"})` : "");
   $("tit-disp").textContent = `Dispersión ${V.nombre}: HP30 vs HP44`;
-  const s44 = serieProm(promediar(f44, c44, prom), prom), s30 = serieProm(promediar(f30, v, prom), prom);
+  const s44 = serieGrilla(f44, c44, claveMinuto, ini, fin, prom), s30 = serieGrilla(f30, v, claveMinuto30, ini, fin, prom);
   const ymaxS = V.pm ? Math.max(5, maxDe([s44.y, s30.y])) * 1.15 : null;
   Plotly.react("g-serie", [
     { ...s44, name: "HP44", type: "scatter", mode: "lines+markers", marker: { size: prom > 1 ? 5 : 3 }, line: { color: EQUIPOS.hp44.color, width: 1.6 }, connectgaps: false },
@@ -890,8 +883,8 @@ function pintarGraficosComp(f44, f30, ac, ini, fin) {
 
   // diferencia en el tiempo
   const difFilas = a.pares.map(x => ({ ms: x.ms, d: x.b[v] - x.a[c44] }));
-  const sd = serieProm(promediar(difFilas, "d", prom), prom);
-  Plotly.react("g-dif", [{ ...sd, type: "scatter", mode: "lines", name: "HP30 − HP44", line: { color: "#1d2330", width: 1.3 }, connectgaps: false }],
+  const sd = serieGrilla(difFilas, "d", claveMinuto, ini, fin, prom);
+  Plotly.react("g-dif", [{ ...sd, type: "scatter", mode: "lines+markers", marker: { size: prom > 1 ? 5 : 3, color: "#1d2330" }, name: "HP30 − HP44", line: { color: "#1d2330", width: 1.3 }, connectgaps: false }],
     { margin: { t: 6, b: 30, l: 45, r: 10 }, xaxis: { type: "date", range: rangoX }, showlegend: false,
       yaxis: { title: { text: V.unidad }, zeroline: true },
       shapes: [{ type: "line", xref: "paper", x0: 0, x1: 1, y0: 0, y1: 0, line: { color: "#9aa0a6", width: 1 } }] }, cfgPlot);
