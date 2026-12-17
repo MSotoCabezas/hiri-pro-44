@@ -160,6 +160,7 @@
       <button data-h="72">3 días</button>
       <button data-h="168">7 días</button>
       <button data-h="0">Todo</button>
+      <button data-h="ref" id="btn-ref" class="oculto">Periodo SINCA</button>
     </span>
     <label>HP44 usa
       <select id="sel-base">
@@ -183,6 +184,31 @@
     <div id="resumen">Cargando…</div>
   </section>
 
+  <section class="card ancho" id="sec-ref">
+    <h2>Comparación con la referencia SINCA (PM2.5 horario)</h2>
+    <div id="veredicto-ref" style="font-size:14px;line-height:1.55;margin-bottom:10px">Cargando…</div>
+    <div class="tabla-scroll" id="tabla-ref"></div>
+    <div class="nota">
+      Promedios horarios: un sensor entra en una hora solo si tiene al menos <span id="min-hora"></span> de sus 60 minutos con PM2.5 válido.
+      Para que la competencia sea justa, se usan solo las horas en que <b>los tres</b> (SINCA, HP44 y HP30) tienen dato.
+      Se usan <b>todas</b> las horas con referencia cargada, sin importar el periodo elegido arriba.
+      <b>R²</b>: fracción de la variación de la referencia que el sensor sigue (1 = sube y baja igual, aunque esté corrido).
+      <b>CCC de Lin</b>: concordancia; castiga tanto la falta de correlación como el sesgo y la pendiente distinta de 1
+      (1 = idéntico a la referencia; &gt;0,90 se considera aceptable en la práctica, &lt;0,65 pobre).
+      <b>Desfase óptimo</b>: corrimiento de horas con el que el sensor mejor se correlaciona con SINCA; debería ser 0
+      (si no, revisar la hora de la referencia: <span id="conv-ref"></span>).
+    </div>
+  </section>
+  <section class="card" id="sec-ref-disp">
+    <h2>Dispersión horaria vs SINCA</h2>
+    <div id="g-ref-disp" class="g"></div>
+  </section>
+  <section class="card" id="sec-ref-serie">
+    <h2>Promedios horarios: sensores y SINCA</h2>
+    <div id="g-ref-serie" class="g"></div>
+    <div class="nota">Horas sin dato válido quedan en blanco.</div>
+  </section>
+
   <section class="duo" id="duo"></section>
 
   <section class="card ancho">
@@ -191,7 +217,8 @@
     <div class="nota">
       Diferencia = HP30 − HP44. <b>Sesgo</b>: diferencia promedio (positivo = HP30 marca más).
       <b>MAE</b>: error absoluto medio. <b>RMSE</b>: raíz del error cuadrático medio (castiga más los picos).
-      <b>r</b>: correlación de Pearson (1 = suben y bajan juntos). <b>Pendiente/intercepto</b>: recta HP30 = a·HP44 + b
+      <b>r</b>: correlación de Pearson (1 = suben y bajan juntos); <b>R²</b> = r².
+      <b>CCC Lin</b>: coeficiente de concordancia de Lin (1 = valores idénticos; baja con el sesgo aunque r sea alto). <b>Pendiente/intercepto</b>: recta HP30 = a·HP44 + b
       (ideal a = 1, b = 0). <b>r horario</b>: correlación de los promedios por hora (quita el ruido de cada minuto).
       <b>Dentro de tolerancia</b>: PM ±5 µg/m³ o ±20 % (lo mayor), temperatura ±1 °C, humedad ±5 %.
     </div>
@@ -287,6 +314,15 @@ const INICIO_COMPARACION_UTC = Date.UTC(2026, 11, 15, 2, 38);
 // Base de HP44: mediana de 943 lecturas GPS detenido en "Copia de HIRI PRO 44 - Mediciones" (11-12 y 12-12-2026).
 const UBICACION_LAB = { lat: -35.442459, lon: -71.686066, nombre: "la base del equipo" };
 const TZ = "America/Santiago";
+// Referencia: PM2.5 horario de la estación SINCA junto a los sensores, en archivos CSV tal como los descarga
+// sinca.mma.gob.cl (FECHA (YYMMDD);HORA (HHMM);validados;preliminares;no validados). Para sumar días, sube el CSV
+// a la carpeta "referencia" del repositorio y agrega su nombre aquí.
+const REFERENCIAS = ["referencia/datos_261215_261216.csv"];
+// Hora del archivo SINCA: hora estándar de Chile (UTC−4, sin horario de verano) y marca el FIN del promedio
+// (0100 = 00:00–01:00). Verificado con los datos del 15 y 16-12-2026: es la alineación con mejor correlación.
+const REF_UTC_OFFSET_H = -4;
+const REF_HORA_ES_FIN = true;
+const MIN_POR_HORA = 45;     // minutos con PM2.5 válido para que el promedio horario de un sensor cuente (75 %)
 // =========================================================
 
 const datos = { hp44: new Map(), hp30: new Map() };   // ms UTC -> fila
@@ -313,6 +349,7 @@ function mesesEntre(desdeMs, hastaMs) {
 }
 const f = (v, d = 0) => v == null || !isFinite(v) ? "—" :
   v.toLocaleString("es-CL", { maximumFractionDigits: d, minimumFractionDigits: d });
+const conSigno = (v, d) => { if (v == null || !isFinite(v)) return "—"; const r = +v.toFixed(d); return r === 0 ? f(0, d) : (r > 0 ? "+" : "") + f(r, d); };
 const pct = (v, d = 1) => v == null || !isFinite(v) ? "—" : f(v * 100, d) + " %";
 
 // ---------------------- Lectura de la hoja ----------------------
@@ -370,7 +407,9 @@ async function cargar(clave, desdeMs) {
   }
 }
 async function asegurar(clave, horas) {    // carga lo que falte para cubrir "horas" hacia atrás (0 = desde el inicio)
-  const necesita = horas ? Date.now() - horas * 3600e3 : INICIO_COMPARACION_UTC - 3600e3;
+  return asegurarDesde(clave, horas ? Date.now() - horas * 3600e3 : INICIO_COMPARACION_UTC - 3600e3);
+}
+async function asegurarDesde(clave, necesita) {
   if (necesita < cargadoDesde[clave]) {
     await cargar(clave, necesita);
     cargadoDesde[clave] = necesita;
@@ -564,6 +603,80 @@ function regresion(x, y) {
   const a = sxy / sxx;
   return { r: sxy / Math.sqrt(sxx * syy), a, b: my - a * mx };
 }
+// Coeficiente de concordancia de Lin (1989): 2·cov / (var x + var y + (media x − media y)²), momentos poblacionales.
+function lin(x, y) {
+  const n = x.length; if (n < 3) return null;
+  const mx = media(x), my = media(y);
+  let sxx = 0, syy = 0, sxy = 0;
+  for (let i = 0; i < n; i++) { sxx += (x[i] - mx) ** 2; syy += (y[i] - my) ** 2; sxy += (x[i] - mx) * (y[i] - my); }
+  const den = sxx / n + syy / n + (mx - my) ** 2;
+  return den ? 2 * (sxy / n) / den : null;
+}
+// Compara y (sensor) contra x (referencia): todo con la misma convención (diferencia = y − x).
+function concordancia(x, y) {
+  const reg = regresion(x, y), D = y.map((v, i) => v - x[i]);
+  return { n: x.length, mx: media(x), my: media(y), sesgo: media(D), mae: media(D.map(Math.abs)),
+    rmse: D.length ? Math.sqrt(media(D.map(d => d * d))) : null, r: reg.r, r2: reg.r == null ? null : reg.r ** 2,
+    a: reg.a, b: reg.b, ccc: lin(x, y) };
+}
+
+// ---------------------- Referencia SINCA ----------------------
+const referencia = new Map();   // inicio de la hora (ms UTC) -> { v, estado }
+let referenciaCargada = null, erroresRef = [];
+async function cargarReferencia() {
+  if (referenciaCargada) return referenciaCargada;
+  referenciaCargada = (async () => {
+    for (const archivo of REFERENCIAS) {
+      try {
+        const r = await fetch(archivo, { cache: "no-store" });
+        if (!r.ok) throw new Error("HTTP " + r.status);
+        for (const linea of (await r.text()).split(/\r?\n/).slice(1)) {
+          const p = linea.split(";");
+          if (!/^\d{6}$/.test((p[0] || "").trim()) || !/^\d{3,4}$/.test((p[1] || "").trim())) continue;
+          const d = p[0].trim(), hm = p[1].trim().padStart(4, "0");
+          const estados = ["validado", "preliminar", "no validado"];
+          let v = null, estado = null;
+          for (let i = 0; i < 3; i++) {
+            const t = (p[2 + i] || "").trim().replace(",", ".");
+            if (t !== "" && isFinite(+t)) { v = +t; estado = estados[i]; break; }
+          }
+          if (v == null) continue;
+          let ms = Date.UTC(2000 + +d.slice(0, 2), +d.slice(2, 4) - 1, +d.slice(4, 6), +hm.slice(0, 2), +hm.slice(2, 4))
+            - REF_UTC_OFFSET_H * 3600e3;
+          if (REF_HORA_ES_FIN) ms -= 3600e3;
+          referencia.set(ms, { v, estado });
+        }
+      } catch (e) { erroresRef.push(`${archivo}: ${e.message}`); }
+    }
+  })();
+  return referenciaCargada;
+}
+// Promedio horario de un sensor: hora UTC de inicio -> media de sus minutos válidos (si hay al menos MIN_POR_HORA).
+function horarios(filas, campo, claveFn) {
+  const porHora = new Map();
+  for (const r of filas) {
+    if (r[campo] == null) continue;
+    const minInicio = claveFn(r) - 1;          // la clave es el minuto en que termina el dato
+    const h = Math.floor(minInicio / 60) * 3600e3;
+    if (!porHora.has(h)) porHora.set(h, new Map());
+    const m = porHora.get(h);
+    if (!m.has(minInicio)) m.set(minInicio, r[campo]);   // un valor por minuto
+  }
+  const out = new Map();
+  for (const [h, m] of porHora) if (m.size >= MIN_POR_HORA) out.set(h, media([...m.values()]));
+  return out;
+}
+function mejorDesfase(sensor, ref) {   // desfase (h) entre -2 y +2 con mayor r
+  let mejor = null;
+  for (let lag = -2; lag <= 2; lag++) {
+    const x = [], y = [];
+    for (const [h, v] of sensor) { const rf = ref.get(h + lag * 3600e3); if (rf) { x.push(rf.v); y.push(v); } }
+    const { r } = regresion(x, y);
+    if (r != null && (!mejor || r > mejor.r)) mejor = { lag, r };
+  }
+  return mejor;
+}
+
 const VARS = {
   pm25: { nombre: "PM2.5", unidad: "µg/m³", dec: 1, tol: v => Math.max(5, 0.2 * Math.abs(v)), pm: true },
   pm10: { nombre: "PM10", unidad: "µg/m³", dec: 1, tol: v => Math.max(5, 0.2 * Math.abs(v)), pm: true },
@@ -584,6 +697,10 @@ const claveMinuto30 = r => Math.floor(r.ms / 60000) + 1;      // HP30: lectura i
 const PEGADO_MIN = 30;          // filas seguidas con el mismo valor (distinto de 0) para considerar el sensor congelado
 const MARGEN_LLEGADA_MIN = 3;   // los equipos suben su fila con unos minutos de retraso: no contar esos minutos como faltantes
 function ventanaComp() {
+  if (rangoComp === "ref" && referencia.size) {
+    const hs = [...referencia.keys()];
+    return { ini: Math.max(Math.min(...hs), INICIO_COMPARACION_UTC), fin: Math.max(...hs) + 3600e3 };
+  }
   const fin = Date.now() - MARGEN_LLEGADA_MIN * 60000;
   const ini = Math.max(rangoComp ? fin - rangoComp * 3600e3 : 0, INICIO_COMPARACION_UTC);
   return { ini, fin };
@@ -658,7 +775,7 @@ function acuerdo(pares, v) {
     n: p.length, campo: c44, A, B, D, pares: p,
     mediaA: media(A), mediaB: media(B), medianaA: mediana(A), medianaB: mediana(B),
     sesgo: media(D), sdD: desv(D), mae: media(D.map(Math.abs)), rmse: D.length ? Math.sqrt(media(D.map(d => d * d))) : null,
-    r: reg.r, a: reg.a, b: reg.b, rHora: horas.length >= 3 ? regH.r : null, nHoras: horas.length,
+    r: reg.r, a: reg.a, b: reg.b, ccc: lin(A, B), rHora: horas.length >= 3 ? regH.r : null, nHoras: horas.length,
     tol: p.length ? p.filter(x => Math.abs(x.b[v] - x.a[c44]) <= VARS[v].tol(x.a[c44])).length / p.length : null,
     difRel: media(A) ? media(D) / media(A) : null,
   };
@@ -677,10 +794,16 @@ function calificarR(r) {
 }
 
 async function refrescarComp() {
-  try { await Promise.all([asegurar("hp44", rangoComp), asegurar("hp30", rangoComp)]); }
+  await cargarReferencia();
+  $("btn-ref").classList.toggle("oculto", !referencia.size);
+  const iniRef = referencia.size ? Math.min(...referencia.keys()) - 3600e3 : Infinity;
+  const iniVent = rangoComp === "ref" ? iniRef : (rangoComp ? Date.now() - rangoComp * 3600e3 : INICIO_COMPARACION_UTC - 3600e3);
+  const desde = Math.min(iniVent, iniRef);
+  try { await Promise.all([asegurarDesde("hp44", desde), asegurarDesde("hp30", desde)]); }
   catch (e) { errores.hp44.push(e.message); }
   if (vista !== "comparar") return;
   mostrarAvisos("aviso-comp", ["hp44", "hp30"]);
+  if (erroresRef.length) { $("aviso-comp").style.display = "block"; $("aviso-comp").innerHTML += (($("aviso-comp").innerHTML ? "<br>" : "") + "No se pudo leer la referencia: " + esc(erroresRef.join(" · "))); }
   const { ini, fin } = ventanaComp();
   const f44 = ordenadas("hp44").filter(r => r.ms >= ini && r.ms <= fin);
   const f30 = ordenadas("hp30").filter(r => r.ms >= ini && r.ms <= fin);
@@ -698,6 +821,7 @@ async function refrescarComp() {
   pintarTablaCalidad(q44, q30);
   pintarResumen(q44, q30, ac, pares, ini, fin);
   pintarGraficosComp(f44, f30, ac, ini, fin);
+  pintarReferencia(ini, fin);
 }
 
 function pintarEstadoComp() {   // estado de cada equipo en la cabecera
@@ -729,19 +853,20 @@ function pintarDuo(q44, q30, ac, pares) {
 function pintarTablaAcuerdo(ac) {
   const fila = v => {
     const a = ac[v], u = VARS[v].unidad, d = VARS[v].dec;
-    const s = x => x == null ? "—" : (x > 0 ? "+" : "") + f(x, d);
+    const s = x => conSigno(x, d);
     return `<tr><td><b>${VARS[v].nombre}</b> <span style="color:var(--muted)">${u}</span></td>
       <td>${f(a.n)}</td><td class="c44">${f(a.mediaA, d)}</td><td class="c30">${f(a.mediaB, d)}</td>
       <td class="c44">${f(a.medianaA, d)}</td><td class="c30">${f(a.medianaB, d)}</td>
       <td>${s(a.sesgo)}</td><td>${f(a.mae, d)}</td><td>${f(a.rmse, d)}</td>
-      <td class="${cls(1, a.r, .9, .5)}">${f(a.r, 3)}</td><td class="${cls(1, a.rHora, .9, .5)}">${f(a.rHora, 3)}</td>
+      <td class="${cls(1, a.r, .9, .5)}">${f(a.r, 3)}</td><td>${f(a.r == null ? null : a.r * a.r, 3)}</td>
+      <td class="${cls(1, a.ccc, .9, .65)}">${f(a.ccc, 3)}</td><td class="${cls(1, a.rHora, .9, .5)}">${f(a.rHora, 3)}</td>
       <td>${f(a.a, 2)}</td><td>${s(a.b)}</td><td class="${cls(1, a.tol, .8, .5)}">${pct(a.tol, 0)}</td></tr>`;
   };
   const sel = $("sel-base").value, cae = (sel === "corr" && !hayCorr) || (sel === "mediana" && !hayMed);
   const base = cae ? "media" : { media: "media", mediana: "mediana", corr: "corregido" }[sel];
   $("tabla-acuerdo").innerHTML = `<table class="t"><thead><tr><th>Variable</th><th>Pares</th>
     <th class="c44">Media HP44</th><th class="c30">Media HP30</th><th class="c44">Mediana HP44</th><th class="c30">Mediana HP30</th>
-    <th>Sesgo</th><th>MAE</th><th>RMSE</th><th>r</th><th>r horario</th><th>Pendiente</th><th>Intercepto</th><th>Dentro de tolerancia</th>
+    <th>Sesgo</th><th>MAE</th><th>RMSE</th><th>r</th><th>R²</th><th>CCC Lin</th><th>r horario</th><th>Pendiente</th><th>Intercepto</th><th>Dentro de tolerancia</th>
     </tr></thead><tbody>${Object.keys(VARS).map(fila).join("")}</tbody></table>
     <div class="nota">HP44 comparado con su <b>${base}</b> del minuto${base === "corregido" ? " (solo PM; temperatura y humedad usan la media)" : ""}; HP30 con su lectura instantánea.${cae ? " <b>No hay datos de la opción elegida en esta ventana: se usa la media.</b>" : ""}</div>`;
 }
@@ -819,8 +944,18 @@ function pintarGraficosComp(f44, f30, ac, ini, fin) {
   $("tit-serie").textContent = `${tit} · series superpuestas` + (prom > 1 ? ` (promedios de ${prom === 60 ? "1 h" : prom + " min"})` : "");
   $("tit-disp").textContent = `Dispersión ${V.nombre}: HP30 vs HP44`;
   const s44 = serieGrilla(f44, c44, claveMinuto, ini, fin, prom), s30 = serieGrilla(f30, v, claveMinuto30, ini, fin, prom);
-  const ymaxS = V.pm ? Math.max(5, maxDe([s44.y, s30.y])) * 1.15 : null;
-  Plotly.react("g-serie", [
+  const trRef = [];
+  if (v === "pm25" && referencia.size) {
+    const x = [], y = [];
+    for (let h = Math.floor(ini / 3600e3) * 3600e3; h <= fin; h += 3600e3) {
+      const rf = referencia.get(h);
+      x.push(isoChile(h + 1800e3)); y.push(rf ? rf.v : null);   // punto al centro de la hora; hora sin dato = corte
+    }
+    if (y.some(z => z != null)) trRef.push({ x, y, name: "SINCA (horario)", type: "scatter", mode: "lines+markers",
+      line: { color: "#1d2330", width: 2, dash: "dash" }, marker: { size: 7, color: "#1d2330", symbol: "diamond" }, connectgaps: false });
+  }
+  const ymaxS = V.pm ? Math.max(5, maxDe([s44.y, s30.y, ...trRef.map(t => t.y)])) * 1.15 : null;
+  Plotly.react("g-serie", [...trRef,
     { ...s44, name: "HP44", type: "scatter", mode: "lines+markers", marker: { size: prom > 1 ? 5 : 3 }, line: { color: EQUIPOS.hp44.color, width: 1.6 }, connectgaps: false },
     { ...s30, name: "HP30", type: "scatter", mode: "lines+markers", marker: { size: prom > 1 ? 5 : 3 }, line: { color: EQUIPOS.hp30.color, width: 1.6, dash: "solid" }, connectgaps: false },
   ], { margin: { t: 6, b: 30, l: 45, r: 10 }, xaxis: { type: "date", range: rangoX }, shapes: V.pm ? bandasPM(ymaxS) : [],
@@ -890,6 +1025,93 @@ function pintarGraficosComp(f44, f30, ac, ini, fin) {
       shapes: [{ type: "line", xref: "paper", x0: 0, x1: 1, y0: 0, y1: 0, line: { color: "#9aa0a6", width: 1 } }] }, cfgPlot);
 }
 
+function pintarReferencia() {
+  const visible = referencia.size > 0;
+  for (const id of ["sec-ref", "sec-ref-disp", "sec-ref-serie"]) $(id).classList.toggle("oculto", !visible);
+  if (!visible) return;
+  $("min-hora").textContent = MIN_POR_HORA;
+  $("conv-ref").textContent = `se asume UTC${REF_UTC_OFFSET_H >= 0 ? "+" : "−"}${Math.abs(REF_UTC_OFFSET_H)} y hora de ${REF_HORA_ES_FIN ? "fin" : "inicio"} del promedio`;
+  const c44 = campo44("pm25");
+  const base = { pm25: "media", pm25_med: "mediana", pm25_corr: "corregido" }[c44];
+  const h44 = horarios(ordenadas("hp44"), c44, claveMinuto), h30 = horarios(ordenadas("hp30"), "pm25", claveMinuto30);
+  // horas comunes a los tres
+  const horas = [...referencia.keys()].filter(h => h44.has(h) && h30.has(h)).sort((a, b) => a - b);
+  const R = horas.map(h => referencia.get(h).v), A = horas.map(h => h44.get(h)), B = horas.map(h => h30.get(h));
+  const c = { hp44: concordancia(R, A), hp30: concordancia(R, B), entre: concordancia(A, B) };
+  const lag = { hp44: mejorDesfase(h44, referencia), hp30: mejorDesfase(h30, referencia) };
+  const nRef = referencia.size, hs = [...referencia.keys()];
+  const estados = [...new Set([...referencia.values()].map(x => x.estado))].join(", ");
+
+  // veredicto
+  let ver;
+  if (horas.length < 3) {
+    ver = `Hay ${f(nRef)} horas de referencia (${fmtHora.format(new Date(Math.min(...hs)))} → ${fmtHora.format(new Date(Math.max(...hs) + 3600e3))}),
+      pero solo ${f(horas.length)} con dato de los tres equipos. Hace falta más traslape para comparar.`;
+  } else {
+    const g = c.hp44.ccc >= c.hp30.ccc ? "hp44" : "hp30", o = g === "hp44" ? "hp30" : "hp44";
+    const N = k => EQUIPOS[k].nombre;
+    const sg = x => (x > 0 ? "+" : "") + f(x, 1);
+    const masR2 = c[g].r2 >= c[o].r2;
+    ver = `<b>${N(g)} se parece más a la referencia</b> en ${f(horas.length)} horas comunes:
+      concordancia de Lin ${f(c[g].ccc, 2)} contra ${f(c[o].ccc, 2)} de ${N(o)}.
+      ${masR2 ? `También sigue mejor sus subidas y bajadas (R² ${f(c[g].r2, 2)} vs ${f(c[o].r2, 2)}).`
+              : `Pero ${N(o)} sigue mejor sus subidas y bajadas (R² ${f(c[o].r2, 2)} vs ${f(c[g].r2, 2)}): su problema es el nivel, no la forma.`}
+      Sesgo frente a SINCA: ${N("hp44")} ${sg(c.hp44.sesgo)} µg/m³, ${N("hp30")} ${sg(c.hp30.sesgo)} µg/m³
+      (SINCA promedió ${f(c.hp44.mx, 1)} µg/m³).
+      ${c.hp44.mx < 10 ? "Ojo: con concentraciones tan bajas, unos pocos µg/m³ de diferencia pesan mucho en R² y CCC; la comparación será más concluyente en días con más contaminación." : ""}`;
+    const malDesfase = ["hp44", "hp30"].filter(k => lag[k] && lag[k].lag !== 0);
+    if (malDesfase.length) ver += `<br><span class="med">Aviso:</span> ${malDesfase.map(k => `${N(k)} correlaciona mejor con SINCA corrido ${lag[k].lag > 0 ? "+" : ""}${lag[k].lag} h`).join("; ")}. Si ambos coinciden, revisar la hora de la referencia.`;
+  }
+  $("veredicto-ref").innerHTML = ver + `<div class="nota">HP44 usa su <b>${base}</b> de cada minuto (selector de arriba). Datos SINCA: ${estados}.</div>`;
+
+  // tabla
+  const s = x => conSigno(x, 1);
+  const mejor = (k, campo, mayor = true) => {
+    const a = c.hp44[campo], b = c.hp30[campo];
+    if (a == null || b == null || a === b) return "";
+    const g = mayor ? (a > b ? "hp44" : "hp30") : (Math.abs(a) < Math.abs(b) ? "hp44" : "hp30");
+    return g === k ? "ok" : "";
+  };
+  const fila = (nombre, k, x, cc, dl) => `<tr><td>${nombre}</td><td>${f(cc.n)}</td><td>${f(cc.mx, 1)}</td><td>${f(cc.my, 1)}</td>
+    <td class="${k ? mejor(k, "sesgo", false) : ""}">${s(cc.sesgo)}</td><td class="${k ? mejor(k, "mae", false) : ""}">${f(cc.mae, 1)}</td>
+    <td class="${k ? mejor(k, "rmse", false) : ""}">${f(cc.rmse, 1)}</td><td>${f(cc.r, 3)}</td>
+    <td class="${k ? mejor(k, "r2") : ""}"><b>${f(cc.r2, 3)}</b></td><td class="${k ? mejor(k, "ccc") : ""}"><b>${f(cc.ccc, 3)}</b></td>
+    <td>${f(cc.a, 2)}</td><td>${s(cc.b)}</td><td>${dl ? (dl.lag > 0 ? "+" : "") + dl.lag + " h" : "—"}</td></tr>`;
+  $("tabla-ref").innerHTML = `<table class="t"><thead><tr><th>Comparación (y vs x)</th><th>Horas</th><th>Media x</th><th>Media y</th>
+    <th>Sesgo y−x</th><th>MAE</th><th>RMSE</th><th>r</th><th>R²</th><th>CCC Lin</th><th>Pendiente</th><th>Intercepto</th><th>Desfase óptimo</th></tr></thead><tbody>
+    ${fila(`<span class="c44"><b>HP44</b></span> vs SINCA`, "hp44", R, c.hp44, lag.hp44)}
+    ${fila(`<span class="c30"><b>HP30</b></span> vs SINCA`, "hp30", R, c.hp30, lag.hp30)}
+    ${fila(`HP30 vs HP44 (entre sensores, horario)`, null, A, c.entre, null)}
+    </tbody></table><div class="nota">En verde, el sensor que sale mejor frente a SINCA en cada indicador.
+    Pendiente/intercepto: recta y = a·x + b (ideal a = 1, b = 0).</div>`;
+
+  // dispersión horaria
+  const lim = Math.max(5, maxDe([R, A, B])) * 1.1;
+  const tr = [
+    { x: R, y: A, type: "scatter", mode: "markers", name: "HP44", marker: { size: 8, color: EQUIPOS.hp44.color, opacity: .75 },
+      hovertemplate: "SINCA %{x}<br>HP44 %{y:.1f}<extra></extra>" },
+    { x: R, y: B, type: "scatter", mode: "markers", name: "HP30", marker: { size: 8, color: EQUIPOS.hp30.color, opacity: .75, symbol: "square" },
+      hovertemplate: "SINCA %{x}<br>HP30 %{y:.1f}<extra></extra>" },
+    { x: [0, lim], y: [0, lim], type: "scatter", mode: "lines", name: "1:1", line: { color: "#9aa0a6", dash: "dot", width: 1 } },
+  ];
+  for (const k of ["hp44", "hp30"]) if (c[k].a != null) tr.push({ x: [0, lim], y: [c[k].b, c[k].a * lim + c[k].b], type: "scatter", mode: "lines",
+    name: `ajuste ${EQUIPOS[k].nombre}`, line: { color: EQUIPOS[k].color, width: 1.5 } });
+  Plotly.react("g-ref-disp", tr, { margin: { t: 6, b: 40, l: 50, r: 10 }, legend: { orientation: "h", y: 1.14, x: 0 },
+    xaxis: { title: { text: "SINCA PM2.5 (µg/m³)" }, range: [0, lim] }, yaxis: { title: { text: "Sensor PM2.5 (µg/m³)" }, range: [0, lim] } }, cfgPlot);
+
+  // serie horaria (grilla de horas: sin dato = blanco)
+  const h0 = Math.min(...hs), h1 = Math.max(...hs), X = [], YR = [], Y4 = [], Y3 = [];
+  for (let h = h0; h <= h1; h += 3600e3) {
+    X.push(isoChile(h + 1800e3)); YR.push(referencia.get(h)?.v ?? null); Y4.push(h44.get(h) ?? null); Y3.push(h30.get(h) ?? null);
+  }
+  Plotly.react("g-ref-serie", [
+    { x: X, y: YR, name: "SINCA", type: "scatter", mode: "lines+markers", line: { color: "#1d2330", width: 2, dash: "dash" }, marker: { size: 6, symbol: "diamond" }, connectgaps: false },
+    { x: X, y: Y4, name: "HP44", type: "scatter", mode: "lines+markers", line: { color: EQUIPOS.hp44.color, width: 1.6 }, marker: { size: 5 }, connectgaps: false },
+    { x: X, y: Y3, name: "HP30", type: "scatter", mode: "lines+markers", line: { color: EQUIPOS.hp30.color, width: 1.6 }, marker: { size: 5 }, connectgaps: false },
+  ], { margin: { t: 6, b: 30, l: 45, r: 10 }, xaxis: { type: "date" }, yaxis: { rangemode: "tozero", title: { text: "µg/m³" } },
+    legend: { orientation: "h", y: 1.14, x: 0 }, hovermode: "x unified" }, cfgPlot);
+}
+
 // ---------------------- Navegación y ciclo ----------------------
 function cambiarVista() {
   const h = location.hash.replace("#", "");
@@ -921,7 +1143,7 @@ $("rangos").addEventListener("click", e => {
 $("rangos-comp").addEventListener("click", e => {
   const b = e.target.closest("button"); if (!b) return;
   document.querySelectorAll("#rangos-comp button").forEach(x => x.classList.toggle("on", x === b));
-  rangoComp = +b.dataset.h; refrescar();
+  rangoComp = b.dataset.h === "ref" ? "ref" : +b.dataset.h; refrescar();
 });
 $("sel-var").addEventListener("click", e => {
   const b = e.target.closest("button"); if (!b) return;

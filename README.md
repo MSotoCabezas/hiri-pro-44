@@ -12,6 +12,16 @@ Página estática con tres pestañas:
   dispersión, Bland-Altman, completitud por hora, distribución y diferencia en el tiempo. Se puede elegir si HP44
   aporta su media, su mediana o su PM corregido.
 
+**Referencia SINCA:** la pestaña de comparación incluye la estación SINCA que está junto a los equipos
+(PM2.5 horario). Muestra HP44 vs SINCA, HP30 vs SINCA y HP30 vs HP44 en promedios horarios (mínimo 45 de 60 minutos
+con dato), con sesgo, MAE, RMSE, r, **R²**, **CCC de Lin**, recta de ajuste y desfase óptimo, y dice qué sensor se
+parece más a la referencia (mayor CCC), usando solo las horas en que los tres tienen dato.
+
+Para agregar más días de referencia: descarga el CSV desde sinca.mma.gob.cl (PM2.5, horario), súbelo a la carpeta
+`referencia/` y agrega su nombre en `REFERENCIAS` dentro de `index.html`. La hora del archivo se interpreta como hora
+estándar de Chile (UTC−4) y como fin del promedio (`REF_UTC_OFFSET_H`, `REF_HORA_ES_FIN`); el dashboard muestra el
+"desfase óptimo" para confirmar que la alineación es correcta (debe dar 0 h).
+
 Para comparar, cada lectura de HP30 se empareja con la fila de HP44 del minuto que la contiene (la fila hh:mm de
 HP44 es el promedio de hh:mm−1 a hh:mm). La comparación parte en `INICIO_COMPARACION_UTC` (14-12-2026 23:38, hora de Chile).
 
