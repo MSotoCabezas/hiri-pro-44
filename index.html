@@ -169,7 +169,8 @@
         <option value="corr">PM corregido (pm_corr)</option>
       </select>
     </label>
-    <span>Toda la comparación usa <b>promedios horarios</b> (mínimo <span class="min-hora"></span> de 60 minutos con dato)</span>
+    <span>Toda la comparación usa <b>promedios horarios</b> (mínimo <span class="min-hora"></span> de 60 minutos con dato),
+      rotulados al <b>fin</b> de la hora como SINCA: 15:00 = promedio de 14:00 a 15:00</span>
     <span id="ventana-comp"></span>
   </div>
 
@@ -334,6 +335,8 @@ function isoChile(ms) {   // Plotly no maneja zonas horarias: se le pasa la hora
   const p = Object.fromEntries(partesCL.formatToParts(new Date(ms)).map(x => [x.type, x.value]));
   return `${p.year}-${p.month}-${p.day} ${p.hour === "24" ? "00" : p.hour}:${p.minute}:${p.second}`;
 }
+// Etiqueta de un promedio horario: el FIN de la hora, igual que SINCA (15:00 = promedio de 14:00 a 15:00).
+const finHora = hIni => isoChile(hIni + 3600e3);
 const gvizFecha = ms => new Date(ms).toISOString().slice(0, 19).replace("T", " ");
 function mesesEntre(desdeMs, hastaMs) {
   const out = [], d = new Date(desdeMs);
@@ -919,14 +922,14 @@ function pintarGraficosComp(f44, f30, ac, ini, fin) {
   $("tit-serie").textContent = `${tit} · promedios horarios`;
   $("tit-disp").textContent = `Dispersión horaria ${V.nombre}: HP30 vs HP44`;
   // grilla de horas: hora sin promedio válido = null (corte en la línea)
-  const gH = mapa => { const x = [], y = []; for (let h = Math.floor(ini / 3600e3) * 3600e3; h <= fin; h += 3600e3) { x.push(isoChile(h + 1800e3)); y.push(mapa.has(h) ? mapa.get(h) : null); } return { x, y }; };
+  const gH = mapa => { const x = [], y = []; for (let h = Math.floor(ini / 3600e3) * 3600e3; h <= fin; h += 3600e3) { x.push(finHora(h)); y.push(mapa.has(h) ? mapa.get(h) : null); } return { x, y }; };
   const s44 = gH(a.h44), s30 = gH(a.h30);
   const trRef = [];
   if (v === "pm25" && referencia.size) {
     const x = [], y = [];
     for (let h = Math.floor(ini / 3600e3) * 3600e3; h <= fin; h += 3600e3) {
       const rf = referencia.get(h);
-      x.push(isoChile(h + 1800e3)); y.push(rf ? rf.v : null);   // punto al centro de la hora; hora sin dato = corte
+      x.push(finHora(h)); y.push(rf ? rf.v : null);   // hora sin dato = corte
     }
     if (y.some(z => z != null)) trRef.push({ x, y, name: "SINCA (horario)", type: "scatter", mode: "lines+markers",
       line: { color: "#1d2330", width: 2, dash: "dash" }, marker: { size: 7, color: "#1d2330", symbol: "diamond" }, connectgaps: false });
@@ -947,7 +950,7 @@ function pintarGraficosComp(f44, f30, ac, ini, fin) {
   hi += pad;
   const trD = [
     { x: a.A, y: a.B, type: "scatter", mode: "markers", name: "horas", marker: { size: 8, color: "rgba(29,35,48,.45)" },
-      text: a.horas.map(h => fmtHora.format(new Date(h))), hovertemplate: "%{text}<br>HP44 %{x:.1f}<br>HP30 %{y:.1f}<extra></extra>" },
+      text: a.horas.map(h => fmtHora.format(new Date(h + 3600e3))), hovertemplate: "%{text}<br>HP44 %{x:.1f}<br>HP30 %{y:.1f}<extra></extra>" },
     { x: [lo, hi], y: [lo, hi], type: "scatter", mode: "lines", name: "1:1", line: { color: "#9aa0a6", dash: "dot", width: 1 } },
   ];
   if (a.a != null) trD.push({ x: [lo, hi], y: [a.a * lo + a.b, a.a * hi + a.b], type: "scatter", mode: "lines",
@@ -977,7 +980,7 @@ function pintarGraficosComp(f44, f30, ac, ini, fin) {
   for (let h = horaIni; h <= horaFin; h++) {
     const desdeH = Math.max(h * 3600e3, ini), hastaH = Math.min((h + 1) * 3600e3, fin);
     const esperados = Math.max(1, Math.round((hastaH - desdeH) / 60000));
-    X.push(isoChile(h * 3600e3 + 1800e3));
+    X.push(finHora(h * 3600e3));
     Y4.push(Math.min(100, 100 * ((c4.get(h)?.size) || 0) / esperados));
     Y3.push(Math.min(100, 100 * ((c3.get(h)?.size) || 0) / esperados));
   }
@@ -1064,9 +1067,9 @@ function pintarReferencia() {
   const lim = Math.max(5, maxDe([R, A, B])) * 1.1;
   const tr = [
     { x: R, y: A, type: "scatter", mode: "markers", name: "HP44", marker: { size: 8, color: EQUIPOS.hp44.color, opacity: .75 },
-      hovertemplate: "SINCA %{x}<br>HP44 %{y:.1f}<extra></extra>" },
+      text: horas.map(h => fmtHora.format(new Date(h + 3600e3))), hovertemplate: "%{text}<br>SINCA %{x}<br>HP44 %{y:.1f}<extra></extra>" },
     { x: R, y: B, type: "scatter", mode: "markers", name: "HP30", marker: { size: 8, color: EQUIPOS.hp30.color, opacity: .75, symbol: "square" },
-      hovertemplate: "SINCA %{x}<br>HP30 %{y:.1f}<extra></extra>" },
+      text: horas.map(h => fmtHora.format(new Date(h + 3600e3))), hovertemplate: "%{text}<br>SINCA %{x}<br>HP30 %{y:.1f}<extra></extra>" },
     { x: [0, lim], y: [0, lim], type: "scatter", mode: "lines", name: "1:1", line: { color: "#9aa0a6", dash: "dot", width: 1 } },
   ];
   for (const k of ["hp44", "hp30"]) if (c[k].a != null) tr.push({ x: [0, lim], y: [c[k].b, c[k].a * lim + c[k].b], type: "scatter", mode: "lines",
@@ -1077,7 +1080,7 @@ function pintarReferencia() {
   // serie horaria (grilla de horas: sin dato = blanco)
   const h0 = Math.min(...hs), h1 = Math.max(...hs), X = [], YR = [], Y4 = [], Y3 = [];
   for (let h = h0; h <= h1; h += 3600e3) {
-    X.push(isoChile(h + 1800e3)); YR.push(referencia.get(h)?.v ?? null); Y4.push(h44.get(h) ?? null); Y3.push(h30.get(h) ?? null);
+    X.push(finHora(h)); YR.push(referencia.get(h)?.v ?? null); Y4.push(h44.get(h) ?? null); Y3.push(h30.get(h) ?? null);
   }
   Plotly.react("g-ref-serie", [
     { x: X, y: YR, name: "SINCA", type: "scatter", mode: "lines+markers", line: { color: "#1d2330", width: 2, dash: "dash" }, marker: { size: 6, symbol: "diamond" }, connectgaps: false },
