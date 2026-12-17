@@ -169,13 +169,7 @@
         <option value="corr">PM corregido (pm_corr)</option>
       </select>
     </label>
-    <label>Gráficos con promedios de
-      <select id="sel-prom">
-        <option value="1">1 min</option>
-        <option value="10" selected>10 min</option>
-        <option value="60">1 hora</option>
-      </select>
-    </label>
+    <span>Toda la comparación usa <b>promedios horarios</b> (mínimo <span class="min-hora"></span> de 60 minutos con dato)</span>
     <span id="ventana-comp"></span>
   </div>
 
@@ -189,7 +183,7 @@
     <div id="veredicto-ref" style="font-size:14px;line-height:1.55;margin-bottom:10px">Cargando…</div>
     <div class="tabla-scroll" id="tabla-ref"></div>
     <div class="nota">
-      Promedios horarios: un sensor entra en una hora solo si tiene al menos <span id="min-hora"></span> de sus 60 minutos con PM2.5 válido.
+      Promedios horarios: un sensor entra en una hora solo si tiene al menos <span class="min-hora"></span> de sus 60 minutos con PM2.5 válido.
       Para que la competencia sea justa, se usan solo las horas en que <b>los tres</b> (SINCA, HP44 y HP30) tienen dato.
       Se usan <b>todas</b> las horas con referencia cargada, sin importar el periodo elegido arriba.
       <b>R²</b>: fracción de la variación de la referencia que el sensor sigue (1 = sube y baja igual, aunque esté corrido).
@@ -212,14 +206,14 @@
   <section class="duo" id="duo"></section>
 
   <section class="card ancho">
-    <h2>Concordancia entre equipos (minutos emparejados)</h2>
+    <h2>Concordancia entre equipos (promedios horarios)</h2>
     <div class="tabla-scroll" id="tabla-acuerdo"></div>
     <div class="nota">
       Diferencia = HP30 − HP44. <b>Sesgo</b>: diferencia promedio (positivo = HP30 marca más).
       <b>MAE</b>: error absoluto medio. <b>RMSE</b>: raíz del error cuadrático medio (castiga más los picos).
       <b>r</b>: correlación de Pearson (1 = suben y bajan juntos); <b>R²</b> = r².
       <b>CCC Lin</b>: coeficiente de concordancia de Lin (1 = valores idénticos; baja con el sesgo aunque r sea alto). <b>Pendiente/intercepto</b>: recta HP30 = a·HP44 + b
-      (ideal a = 1, b = 0). <b>r horario</b>: correlación de los promedios por hora (quita el ruido de cada minuto).
+      (ideal a = 1, b = 0). Cada fila compara solo las horas en que ambos equipos tienen promedio horario válido.
       <b>Dentro de tolerancia</b>: PM ±5 µg/m³ o ±20 % (lo mayor), temperatura ±1 °C, humedad ±5 %.
     </div>
   </section>
@@ -255,7 +249,7 @@
   <section class="card">
     <h2>Bland-Altman (diferencia vs promedio)</h2>
     <div id="g-ba" class="g"></div>
-    <div class="nota">Cada punto es un minuto. Línea central = sesgo; líneas punteadas = límites de acuerdo (sesgo ± 1,96 desviaciones).
+    <div class="nota">Cada punto es una hora. Línea central = sesgo; líneas punteadas = límites de acuerdo (sesgo ± 1,96 desviaciones).
       Si los puntos se abren hacia la derecha, la diferencia crece con la concentración.</div>
   </section>
 
@@ -272,15 +266,15 @@
     <h2>Diferencia en el tiempo (HP30 − HP44)</h2>
     <div id="g-dif" class="g"></div>
     <div class="nota">Sirve para ver si la diferencia depende de la hora del día, la temperatura o la humedad (deriva).
-      En todos los gráficos de tiempo, un minuto (o bloque) sin dato válido queda en blanco: las líneas nunca unen datos faltantes.</div>
+      En todos los gráficos de tiempo, una hora sin promedio válido queda en blanco: las líneas nunca unen datos faltantes.</div>
   </section>
 </main>
 
 <footer>
   Fuente: Google Sheets «HIRI PRO 44 - Mediciones»: HP44 en la primera pestaña (media y mediana de cada minuto, firmware nuevo),
   HP30 en la pestaña «HP30_ANTIGUO» (una lectura instantánea por envío, firmware antiguo 0.3.9.8).
-  Para comparar, cada lectura de HP30 se empareja con la fila de HP44 del minuto que la contiene
-  (la fila hh:mm de HP44 es el promedio de hh:mm−1:00 a hh:mm−0:59). Categorías BUENA/REGULAR/MALA/MUY MALA: las de la pantalla del equipo.
+  Para comparar, cada equipo se lleva a promedios horarios (hora de inicio a fin, mínimo 45 de 60 minutos con dato;
+  la fila hh:mm de HP44 es el promedio de hh:mm−1:00 a hh:mm−0:59) y se compara hora a hora, igual que con SINCA. Categorías BUENA/REGULAR/MALA/MUY MALA: las de la pantalla del equipo.
   Hora de Chile.
 </footer>
 
@@ -744,39 +738,19 @@ function calidad(filas, ini, fin, esInst) {
     pm25Media: media(validos), pm25Mediana: mediana(validos),
   };
 }
-function emparejar(f44, f30, ini, fin) {
-  const m44 = new Map();
-  for (const r of f44) m44.set(claveMinuto(r), r);
-  const pares = [];
-  const usados = new Set();
-  for (const r of f30) {
-    const k = claveMinuto30(r);
-    if (usados.has(k)) continue;               // si HP30 mandó 2 lecturas en el mismo minuto, se usa la primera
-    const a = m44.get(k);
-    if (a) { pares.push({ k, ms: k * 60000, a, b: r }); usados.add(k); }
-  }
-  return pares;
-}
-function acuerdo(pares, v) {
+// Concordancia HP30 vs HP44 en promedios horarios (las mismas reglas que con SINCA).
+function acuerdo(f44, f30, v) {
   const c44 = campo44(v);
-  const p = pares.filter(x => x.a[c44] != null && x.b[v] != null);
-  const A = p.map(x => x.a[c44]), B = p.map(x => x.b[v]), D = p.map(x => x.b[v] - x.a[c44]);
+  const h44 = horarios(f44, c44, claveMinuto), h30 = horarios(f30, v, claveMinuto30);
+  const horas = [...h44.keys()].filter(h => h30.has(h)).sort((a, b) => a - b);
+  const A = horas.map(h => h44.get(h)), B = horas.map(h => h30.get(h)), D = B.map((b, i) => b - A[i]);
   const reg = regresion(A, B);
-  // promedios horarios
-  const porHora = new Map();
-  for (const x of p) {
-    const h = Math.floor(x.ms / 3600e3);
-    if (!porHora.has(h)) porHora.set(h, { a: [], b: [] });
-    porHora.get(h).a.push(x.a[c44]); porHora.get(h).b.push(x.b[v]);
-  }
-  const horas = [...porHora.values()].filter(h => h.a.length >= 30);
-  const regH = regresion(horas.map(h => media(h.a)), horas.map(h => media(h.b)));
   return {
-    n: p.length, campo: c44, A, B, D, pares: p,
+    n: horas.length, campo: c44, A, B, D, horas, h44, h30,
     mediaA: media(A), mediaB: media(B), medianaA: mediana(A), medianaB: mediana(B),
     sesgo: media(D), sdD: desv(D), mae: media(D.map(Math.abs)), rmse: D.length ? Math.sqrt(media(D.map(d => d * d))) : null,
-    r: reg.r, a: reg.a, b: reg.b, ccc: lin(A, B), rHora: horas.length >= 3 ? regH.r : null, nHoras: horas.length,
-    tol: p.length ? p.filter(x => Math.abs(x.b[v] - x.a[c44]) <= VARS[v].tol(x.a[c44])).length / p.length : null,
+    r: reg.r, a: reg.a, b: reg.b, ccc: lin(A, B),
+    tol: horas.length ? A.filter((x, i) => Math.abs(D[i]) <= VARS[v].tol(x)).length / horas.length : null,
     difRel: media(A) ? media(D) / media(A) : null,
   };
 }
@@ -813,8 +787,9 @@ async function refrescarComp() {
 
   hayCorr = f44.some(r => r.pm25_corr != null); hayMed = f44.some(r => r.pm25_med != null);
   const q44 = calidad(f44, ini, fin, false), q30 = calidad(f30, ini, fin, true);
-  const pares = emparejar(f44, f30, ini, fin);
-  const ac = Object.fromEntries(Object.keys(VARS).map(v => [v, acuerdo(pares, v)]));
+  const ac = Object.fromEntries(Object.keys(VARS).map(v => [v, acuerdo(f44, f30, v)]));
+  const pares = ac.pm25.horas;
+  document.querySelectorAll(".min-hora").forEach(e => e.textContent = MIN_POR_HORA);
 
   pintarDuo(q44, q30, ac, pares);
   pintarTablaAcuerdo(ac);
@@ -841,13 +816,13 @@ function pintarDuo(q44, q30, ac, pares) {
     <div class="card"><h2>PM2.5 promedio</h2>
       ${lado("HP44", `<b>${f(p.mediaA, 1)}</b> µg/m³`, "c44")}
       ${lado("HP30", `<b>${f(p.mediaB, 1)}</b> µg/m³`, "c30")}
-      <div class="det">en ${f(p.n)} minutos emparejados · medianas ${f(p.medianaA, 1)} / ${f(p.medianaB, 1)}</div></div>
+      <div class="det">en ${f(p.n)} horas emparejadas · medianas ${f(p.medianaA, 1)} / ${f(p.medianaB, 1)}</div></div>
     <div class="card"><h2>Diferencia PM2.5</h2>
       <div class="valor">${p.sesgo == null ? "—" : (p.sesgo > 0 ? "+" : "") + f(p.sesgo, 1)} <small style="font-size:13px;color:var(--muted)">µg/m³</small></div>
       <div class="det">sesgo HP30 − HP44 (${p.difRel == null ? "—" : (p.difRel > 0 ? "+" : "") + pct(p.difRel, 0)}) · MAE ${f(p.mae, 1)}</div></div>
     <div class="card"><h2>Correlación PM2.5</h2>
       <div class="valor ${cls(1, p.r, .9, .5)}">${f(p.r, 2)}</div>
-      <div class="det">r por minuto (${calificarR(p.r)}) · r horario ${f(p.rHora, 2)}</div></div>`;
+      <div class="det">r horario (${calificarR(p.r)}) · R² ${f(p.r == null ? null : p.r * p.r, 2)} · CCC Lin ${f(p.ccc, 2)}</div></div>`;
 }
 
 function pintarTablaAcuerdo(ac) {
@@ -859,16 +834,16 @@ function pintarTablaAcuerdo(ac) {
       <td class="c44">${f(a.medianaA, d)}</td><td class="c30">${f(a.medianaB, d)}</td>
       <td>${s(a.sesgo)}</td><td>${f(a.mae, d)}</td><td>${f(a.rmse, d)}</td>
       <td class="${cls(1, a.r, .9, .5)}">${f(a.r, 3)}</td><td>${f(a.r == null ? null : a.r * a.r, 3)}</td>
-      <td class="${cls(1, a.ccc, .9, .65)}">${f(a.ccc, 3)}</td><td class="${cls(1, a.rHora, .9, .5)}">${f(a.rHora, 3)}</td>
+      <td class="${cls(1, a.ccc, .9, .65)}">${f(a.ccc, 3)}</td>
       <td>${f(a.a, 2)}</td><td>${s(a.b)}</td><td class="${cls(1, a.tol, .8, .5)}">${pct(a.tol, 0)}</td></tr>`;
   };
   const sel = $("sel-base").value, cae = (sel === "corr" && !hayCorr) || (sel === "mediana" && !hayMed);
   const base = cae ? "media" : { media: "media", mediana: "mediana", corr: "corregido" }[sel];
-  $("tabla-acuerdo").innerHTML = `<table class="t"><thead><tr><th>Variable</th><th>Pares</th>
+  $("tabla-acuerdo").innerHTML = `<table class="t"><thead><tr><th>Variable</th><th>Horas</th>
     <th class="c44">Media HP44</th><th class="c30">Media HP30</th><th class="c44">Mediana HP44</th><th class="c30">Mediana HP30</th>
-    <th>Sesgo</th><th>MAE</th><th>RMSE</th><th>r</th><th>R²</th><th>CCC Lin</th><th>r horario</th><th>Pendiente</th><th>Intercepto</th><th>Dentro de tolerancia</th>
+    <th>Sesgo</th><th>MAE</th><th>RMSE</th><th>r</th><th>R²</th><th>CCC Lin</th><th>Pendiente</th><th>Intercepto</th><th>Dentro de tolerancia</th>
     </tr></thead><tbody>${Object.keys(VARS).map(fila).join("")}</tbody></table>
-    <div class="nota">HP44 comparado con su <b>${base}</b> del minuto${base === "corregido" ? " (solo PM; temperatura y humedad usan la media)" : ""}; HP30 con su lectura instantánea.${cae ? " <b>No hay datos de la opción elegida en esta ventana: se usa la media.</b>" : ""}</div>`;
+    <div class="nota">Promedio horario de la <b>${base}</b> de cada minuto de HP44${base === "corregido" ? " (solo PM; temperatura y humedad usan la media)" : ""}; HP30 con el promedio horario de sus lecturas instantáneas.${cae ? " <b>No hay datos de la opción elegida en esta ventana: se usa la media.</b>" : ""}</div>`;
 }
 
 function pintarTablaCalidad(a, b) {
@@ -909,7 +884,7 @@ function pintarTablaCalidad(a, b) {
 function pintarResumen(q44, q30, ac, pares, ini, fin) {
   const horas = (fin - ini) / 3600e3, p = ac.pm25;
   if (!pares.length) {
-    $("resumen").innerHTML = `Todavía no hay minutos en que ambos equipos tengan dato en esta ventana
+    $("resumen").innerHTML = `Todavía no hay horas en que ambos equipos tengan promedio horario válido en esta ventana
       (${f(horas, 1)} h). HP44: ${f(q44.filas)} filas · HP30: ${f(q30.filas)} filas.`;
     return;
   }
@@ -919,10 +894,10 @@ function pintarResumen(q44, q30, ac, pares, ini, fin) {
     ${pct(masComp[2].completitud)}. Huecos: HP44 ${f(q44.huecos)} (mayor ${f(q44.mayorHueco)} min), HP30 ${f(q30.huecos)} (mayor ${f(q30.mayorHueco)} min).`);
   if (p.n) {
     const dir = p.sesgo > 0 ? "más alto" : "más bajo";
-    items.push(`<b>PM2.5:</b> en ${f(p.n)} minutos emparejados, HP30 marca en promedio ${f(Math.abs(p.sesgo), 1)} µg/m³ ${dir}
+    items.push(`<b>PM2.5 (promedios horarios):</b> en ${f(p.n)} horas emparejadas, HP30 marca en promedio ${f(Math.abs(p.sesgo), 1)} µg/m³ ${dir}
       que HP44 (${f(p.mediaB, 1)} vs ${f(p.mediaA, 1)}; medianas ${f(p.medianaB, 1)} vs ${f(p.medianaA, 1)}).
-      Correlación minuto a minuto ${calificarR(p.r)} (r = ${f(p.r, 2)})${p.rHora != null ? `, y con promedios horarios r = ${f(p.rHora, 2)}` : ""}.
-      ${pct(p.tol, 0)} de los minutos queda dentro de ±5 µg/m³ / ±20 %.`);
+      Correlación ${calificarR(p.r)} (R² = ${f(p.r == null ? null : p.r * p.r, 2)}), concordancia de Lin ${f(p.ccc, 2)}.
+      ${pct(p.tol, 0)} de las horas queda dentro de ±5 µg/m³ / ±20 %.`);
   }
   const t = ac.temp, h = ac.hum;
   if (t.n) items.push(`<b>Ambiente (SHT31):</b> temperatura con diferencia media ${(t.sesgo > 0 ? "+" : "") + f(t.sesgo, 2)} °C (r = ${f(t.r, 2)});
@@ -938,12 +913,14 @@ function pintarResumen(q44, q30, ac, pares, ini, fin) {
 }
 
 function pintarGraficosComp(f44, f30, ac, ini, fin) {
-  const v = varComp, V = VARS[v], a = ac[v], prom = +$("sel-prom").value, c44 = campo44(v);
+  const v = varComp, V = VARS[v], a = ac[v], c44 = campo44(v);
   const rangoX = [isoChile(ini), isoChile(fin)];
   const tit = `${V.nombre} (${V.unidad})`;
-  $("tit-serie").textContent = `${tit} · series superpuestas` + (prom > 1 ? ` (promedios de ${prom === 60 ? "1 h" : prom + " min"})` : "");
-  $("tit-disp").textContent = `Dispersión ${V.nombre}: HP30 vs HP44`;
-  const s44 = serieGrilla(f44, c44, claveMinuto, ini, fin, prom), s30 = serieGrilla(f30, v, claveMinuto30, ini, fin, prom);
+  $("tit-serie").textContent = `${tit} · promedios horarios`;
+  $("tit-disp").textContent = `Dispersión horaria ${V.nombre}: HP30 vs HP44`;
+  // grilla de horas: hora sin promedio válido = null (corte en la línea)
+  const gH = mapa => { const x = [], y = []; for (let h = Math.floor(ini / 3600e3) * 3600e3; h <= fin; h += 3600e3) { x.push(isoChile(h + 1800e3)); y.push(mapa.has(h) ? mapa.get(h) : null); } return { x, y }; };
+  const s44 = gH(a.h44), s30 = gH(a.h30);
   const trRef = [];
   if (v === "pm25" && referencia.size) {
     const x = [], y = [];
@@ -956,8 +933,8 @@ function pintarGraficosComp(f44, f30, ac, ini, fin) {
   }
   const ymaxS = V.pm ? Math.max(5, maxDe([s44.y, s30.y, ...trRef.map(t => t.y)])) * 1.15 : null;
   Plotly.react("g-serie", [...trRef,
-    { ...s44, name: "HP44", type: "scatter", mode: "lines+markers", marker: { size: prom > 1 ? 5 : 3 }, line: { color: EQUIPOS.hp44.color, width: 1.6 }, connectgaps: false },
-    { ...s30, name: "HP30", type: "scatter", mode: "lines+markers", marker: { size: prom > 1 ? 5 : 3 }, line: { color: EQUIPOS.hp30.color, width: 1.6, dash: "solid" }, connectgaps: false },
+    { ...s44, name: "HP44", type: "scatter", mode: "lines+markers", marker: { size: 6 }, line: { color: EQUIPOS.hp44.color, width: 1.6 }, connectgaps: false },
+    { ...s30, name: "HP30", type: "scatter", mode: "lines+markers", marker: { size: 6 }, line: { color: EQUIPOS.hp30.color, width: 1.6 }, connectgaps: false },
   ], { margin: { t: 6, b: 30, l: 45, r: 10 }, xaxis: { type: "date", range: rangoX }, shapes: V.pm ? bandasPM(ymaxS) : [],
     yaxis: V.pm ? { range: [-ymaxS * 0.03, ymaxS], zeroline: false } : { autorange: true }, legend: { orientation: "h", y: 1.12, x: 0 }, hovermode: "x unified" }, cfgPlot);
 
@@ -969,8 +946,8 @@ function pintarGraficosComp(f44, f30, ac, ini, fin) {
   if (!V.pm) lo -= pad;
   hi += pad;
   const trD = [
-    { x: a.A, y: a.B, type: "scatter", mode: "markers", name: "minutos", marker: { size: 5, color: "rgba(29,35,48,.35)" },
-      hovertemplate: "HP44 %{x}<br>HP30 %{y}<extra></extra>" },
+    { x: a.A, y: a.B, type: "scatter", mode: "markers", name: "horas", marker: { size: 8, color: "rgba(29,35,48,.45)" },
+      text: a.horas.map(h => fmtHora.format(new Date(h))), hovertemplate: "%{text}<br>HP44 %{x:.1f}<br>HP30 %{y:.1f}<extra></extra>" },
     { x: [lo, hi], y: [lo, hi], type: "scatter", mode: "lines", name: "1:1", line: { color: "#9aa0a6", dash: "dot", width: 1 } },
   ];
   if (a.a != null) trD.push({ x: [lo, hi], y: [a.a * lo + a.b, a.a * hi + a.b], type: "scatter", mode: "lines",
@@ -980,12 +957,12 @@ function pintarGraficosComp(f44, f30, ac, ini, fin) {
     legend: { orientation: "h", y: 1.12, x: 0 } }, cfgPlot);
 
   // Bland-Altman
-  const M = a.pares.map(x => (x.a[c44] + x.b[v]) / 2);
+  const M = a.A.map((x, i) => (x + a.B[i]) / 2);
   const sh = [];
   if (a.sesgo != null && a.sdD != null) for (const [y, d] of [[a.sesgo, "solid"], [a.sesgo + 1.96 * a.sdD, "dot"], [a.sesgo - 1.96 * a.sdD, "dot"]])
     sh.push({ type: "line", xref: "paper", x0: 0, x1: 1, y0: y, y1: y, line: { color: EQUIPOS.hp30.color, dash: d, width: 1.5 } });
   sh.push({ type: "line", xref: "paper", x0: 0, x1: 1, y0: 0, y1: 0, line: { color: "#9aa0a6", width: 1 } });
-  Plotly.react("g-ba", [{ x: M, y: a.D, type: "scatter", mode: "markers", marker: { size: 5, color: "rgba(29,35,48,.35)" },
+  Plotly.react("g-ba", [{ x: M, y: a.D, type: "scatter", mode: "markers", marker: { size: 8, color: "rgba(29,35,48,.45)" },
     hovertemplate: "promedio %{x:.1f}<br>diferencia %{y:.1f}<extra></extra>" }],
     { margin: { t: 6, b: 40, l: 50, r: 10 }, shapes: sh, showlegend: false,
       xaxis: { title: { text: `Promedio de ambos (${V.unidad})` } }, yaxis: { title: { text: `HP30 − HP44 (${V.unidad})` } },
@@ -1012,14 +989,13 @@ function pintarGraficosComp(f44, f30, ac, ini, fin) {
 
   // distribución
   Plotly.react("g-box", [
-    { y: f44.map(r => r[c44]).filter(x => x != null), type: "box", name: "HP44", marker: { color: EQUIPOS.hp44.color }, boxmean: true },
-    { y: f30.map(r => r[v]).filter(x => x != null), type: "box", name: "HP30", marker: { color: EQUIPOS.hp30.color }, boxmean: true },
+    { y: [...a.h44.values()], type: "box", name: "HP44", marker: { color: EQUIPOS.hp44.color }, boxmean: true, boxpoints: "all", jitter: 0.4, pointpos: 0 },
+    { y: [...a.h30.values()], type: "box", name: "HP30", marker: { color: EQUIPOS.hp30.color }, boxmean: true, boxpoints: "all", jitter: 0.4, pointpos: 0 },
   ], { margin: { t: 6, b: 30, l: 45, r: 10 }, showlegend: false, yaxis: { title: { text: tit } } }, cfgPlot);
 
   // diferencia en el tiempo
-  const difFilas = a.pares.map(x => ({ ms: x.ms, d: x.b[v] - x.a[c44] }));
-  const sd = serieGrilla(difFilas, "d", claveMinuto, ini, fin, prom);
-  Plotly.react("g-dif", [{ ...sd, type: "scatter", mode: "lines+markers", marker: { size: prom > 1 ? 5 : 3, color: "#1d2330" }, name: "HP30 − HP44", line: { color: "#1d2330", width: 1.3 }, connectgaps: false }],
+  const sd = gH(new Map(a.horas.map((h, i) => [h, a.D[i]])));
+  Plotly.react("g-dif", [{ ...sd, type: "scatter", mode: "lines+markers", marker: { size: 6, color: "#1d2330" }, name: "HP30 − HP44", line: { color: "#1d2330", width: 1.3 }, connectgaps: false }],
     { margin: { t: 6, b: 30, l: 45, r: 10 }, xaxis: { type: "date", range: rangoX }, showlegend: false,
       yaxis: { title: { text: V.unidad }, zeroline: true },
       shapes: [{ type: "line", xref: "paper", x0: 0, x1: 1, y0: 0, y1: 0, line: { color: "#9aa0a6", width: 1 } }] }, cfgPlot);
@@ -1029,7 +1005,6 @@ function pintarReferencia() {
   const visible = referencia.size > 0;
   for (const id of ["sec-ref", "sec-ref-disp", "sec-ref-serie"]) $(id).classList.toggle("oculto", !visible);
   if (!visible) return;
-  $("min-hora").textContent = MIN_POR_HORA;
   $("conv-ref").textContent = `se asume UTC${REF_UTC_OFFSET_H >= 0 ? "+" : "−"}${Math.abs(REF_UTC_OFFSET_H)} y hora de ${REF_HORA_ES_FIN ? "fin" : "inicio"} del promedio`;
   const c44 = campo44("pm25");
   const base = { pm25: "media", pm25_med: "mediana", pm25_corr: "corregido" }[c44];
@@ -1151,7 +1126,6 @@ $("sel-var").addEventListener("click", e => {
   varComp = b.dataset.v; refrescar();
 });
 $("sel-base").addEventListener("change", refrescar);
-$("sel-prom").addEventListener("change", refrescar);
 window.addEventListener("hashchange", cambiarVista);
 
 cambiarVista();

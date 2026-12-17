@@ -22,8 +22,9 @@ Para agregar más días de referencia: descarga el CSV desde sinca.mma.gob.cl (P
 estándar de Chile (UTC−4) y como fin del promedio (`REF_UTC_OFFSET_H`, `REF_HORA_ES_FIN`); el dashboard muestra el
 "desfase óptimo" para confirmar que la alineación es correcta (debe dar 0 h).
 
-Para comparar, cada lectura de HP30 se empareja con la fila de HP44 del minuto que la contiene (la fila hh:mm de
-HP44 es el promedio de hh:mm−1 a hh:mm). La comparación parte en `INICIO_COMPARACION_UTC` (14-12-2026 23:38, hora de Chile).
+**Toda la comparación es horaria:** cada equipo se lleva a promedios horarios (mínimo 45 de 60 minutos con dato; la
+fila hh:mm de HP44 es el promedio de hh:mm−1 a hh:mm) y se compara hora a hora, igual que con SINCA. Solo la tabla de
+calidad de datos (completitud, huecos, ceros, intervalo de envío) se calcula por minuto, porque describe los datos crudos. La comparación parte en `INICIO_COMPARACION_UTC` (14-12-2026 23:38, hora de Chile).
 
 **No usa servidor ni base de datos**: el navegador lee directo la hoja de Google «HIRI PRO 44 - Mediciones»
 (la copia que los equipos mandan cada minuto) y se refresca sola cada 60 s.
