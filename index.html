@@ -78,6 +78,9 @@
   .ok { color:var(--ok); font-weight:600; } .mal { color:var(--bad); font-weight:600; } .med { color:var(--warn); font-weight:600; }
   .nota { font-size:12px; color:var(--muted); margin-top:8px; line-height:1.5; }
   .g { height:340px; }
+  .g.alto { height:430px; }
+  .bloque { grid-column:1 / -1; font-size:17px; font-weight:700; margin:14px 0 -2px; padding-bottom:6px; border-bottom:2px solid var(--text); }
+  .bloque span { font-size:13px; font-weight:500; color:var(--muted); }
   .c44 { color:var(--c44); } .c30 { color:var(--c30); }
   footer { padding:0 20px 20px; color:var(--muted); font-size:12px; line-height:1.5; }
   @media (max-width: 1000px) {
@@ -153,15 +156,6 @@
   <div class="aviso" id="aviso-comp"></div>
 
   <div class="barra-comp card">
-    <span>Periodo:</span>
-    <span class="rangos" id="rangos-comp" style="float:none;margin:0">
-      <button data-h="6">6 h</button>
-      <button data-h="24" class="on">24 h</button>
-      <button data-h="72">3 días</button>
-      <button data-h="168">7 días</button>
-      <button data-h="0">Todo</button>
-      <button data-h="ref" id="btn-ref" class="oculto">Periodo SINCA</button>
-    </span>
     <label>HP44 usa
       <select id="sel-base">
         <option value="media">media del minuto</option>
@@ -170,8 +164,7 @@
       </select>
     </label>
     <span>Toda la comparación usa <b>promedios horarios</b> (mínimo <span class="min-hora"></span> de 60 minutos con dato),
-      rotulados al <b>fin</b> de la hora como SINCA: 15:00 = promedio de 14:00 a 15:00</span>
-    <span id="ventana-comp"></span>
+      rotulados al <b>fin</b> de la hora como SINCA: 15:00 = promedio de 14:00 a 15:00. Hora oficial de Chile.</span>
   </div>
 
   <section class="card ancho">
@@ -179,32 +172,87 @@
     <div id="resumen">Cargando…</div>
   </section>
 
+  <!-- ============ BLOQUE 1: REFERENCIA SINCA ============ -->
+  <div class="bloque" id="bloque-ref">1 · Comparación con la estación SINCA <span>(todas las horas con dato de la estación: <span id="periodo-ref"></span>)</span></div>
+
   <section class="card ancho" id="sec-ref">
-    <h2>Comparación con la referencia SINCA (PM2.5 horario)</h2>
+    <h2>¿Qué sensor se parece más a SINCA? (PM2.5 horario)</h2>
     <div id="veredicto-ref" style="font-size:14px;line-height:1.55;margin-bottom:10px">Cargando…</div>
     <div class="tabla-scroll" id="tabla-ref"></div>
     <div class="nota">
-      Promedios horarios: un sensor entra en una hora solo si tiene al menos <span class="min-hora"></span> de sus 60 minutos con PM2.5 válido.
       Para que la competencia sea justa, se usan solo las horas en que <b>los tres</b> (SINCA, HP44 y HP30) tienen dato.
-      Se usan <b>todas</b> las horas con referencia cargada, sin importar el periodo elegido arriba.
       <b>R²</b>: fracción de la variación de la referencia que el sensor sigue (1 = sube y baja igual, aunque esté corrido).
       <b>CCC de Lin</b>: concordancia; castiga tanto la falta de correlación como el sesgo y la pendiente distinta de 1
       (1 = idéntico a la referencia; &gt;0,90 se considera aceptable en la práctica, &lt;0,65 pobre).
       <b>Desfase óptimo</b>: corrimiento de horas con el que el sensor mejor se correlaciona con SINCA; debería ser 0
-      (si no, revisar la hora de la referencia: <span id="conv-ref"></span>).
+      (solo se avisa si el corrimiento mejora r en más de 0,05; si no, la diferencia es ruido. Convención usada: <span id="conv-ref"></span>).
     </div>
   </section>
+
+  <section class="card ancho" id="sec-ref-serie">
+    <h2>PM2.5 horario en el periodo SINCA: SINCA, HP44 y HP30</h2>
+    <div id="g-ref-serie" class="g alto"></div>
+    <div class="nota">Solo el periodo con datos de la estación. Horas sin dato válido quedan en blanco (en SINCA, horas sin registro
+      en el archivo). Al pasar el mouse sobre SINCA se ve si el dato es validado, preliminar o no validado.</div>
+  </section>
+
   <section class="card" id="sec-ref-disp">
     <h2>Dispersión horaria vs SINCA</h2>
     <div id="g-ref-disp" class="g"></div>
   </section>
-  <section class="card" id="sec-ref-serie">
-    <h2>Promedios horarios: sensores y SINCA</h2>
-    <div id="g-ref-serie" class="g"></div>
-    <div class="nota">Horas sin dato válido quedan en blanco.</div>
+  <section class="card" id="sec-ref-ba">
+    <h2>Error de cada sensor vs SINCA (sensor − SINCA)</h2>
+    <div id="g-ref-ba" class="g"></div>
+    <div class="nota">Cada punto es una hora. Líneas: sesgo de cada sensor. Si los puntos bajan hacia la derecha, el sensor
+      subestima más cuando hay más contaminación.</div>
   </section>
 
+  <section class="card" id="sec-ref-perfil">
+    <h2>Perfil diario promedio (por hora del día)</h2>
+    <div id="g-ref-perfil" class="g"></div>
+    <div class="nota">Promedio de cada hora del día sobre las horas comunes a los tres. Muestra si los sensores capturan el ciclo diario
+      (por ejemplo, el alza de la mañana).</div>
+  </section>
+  <section class="card" id="sec-ref-dia">
+    <h2>Promedios diarios</h2>
+    <div id="g-ref-dia" class="g"></div>
+  </section>
+  <section class="card ancho" id="sec-ref-tabla-dia">
+    <h2>Tabla de promedios diarios (µg/m³)</h2>
+    <div class="tabla-scroll" id="tabla-dia"></div>
+    <div class="nota">Día = 00:00 a 24:00 hora de Chile. Un promedio diario cuenta solo si tiene al menos 18 horas válidas (75 %);
+      si no, se muestra entre paréntesis y no entra en las diferencias.</div>
+  </section>
+
+  <!-- ============ BLOQUE 2: HP30 vs HP44 ============ -->
+  <div class="bloque">2 · Comparación HP30 vs HP44 <span>(periodo elegido)</span></div>
+
+  <div class="barra-comp card">
+    <span>Periodo:</span>
+    <span class="rangos" id="rangos-comp" style="float:none;margin:0">
+      <button data-h="6">6 h</button>
+      <button data-h="24">24 h</button>
+      <button data-h="72">3 días</button>
+      <button data-h="168">7 días</button>
+      <button data-h="0" class="on">Todo</button>
+      <button data-h="ref" id="btn-ref" class="oculto">Periodo SINCA</button>
+    </span>
+    <span id="ventana-comp"></span>
+  </div>
+
   <section class="duo" id="duo"></section>
+
+  <section class="card ancho">
+    <div class="rangos" id="sel-var">
+      <button data-v="pm25" class="on">PM2.5</button>
+      <button data-v="pm10">PM10</button>
+      <button data-v="pm1">PM1</button>
+      <button data-v="temp">Temp.</button>
+      <button data-v="hum">Humedad</button>
+    </div>
+    <h2 id="tit-serie">Series superpuestas</h2>
+    <div id="g-serie" class="g alto"></div>
+  </section>
 
   <section class="card ancho">
     <h2>Concordancia entre equipos (promedios horarios)</h2>
@@ -217,30 +265,6 @@
       (ideal a = 1, b = 0). Cada fila compara solo las horas en que ambos equipos tienen promedio horario válido.
       <b>Dentro de tolerancia</b>: PM ±5 µg/m³ o ±20 % (lo mayor), temperatura ±1 °C, humedad ±5 %.
     </div>
-  </section>
-
-  <section class="card ancho">
-    <h2>Calidad de datos</h2>
-    <div class="tabla-scroll" id="tabla-calidad"></div>
-    <div class="nota">
-      <b>Ceros</b>: el firmware antiguo envía 0 cuando el sensor no entrega lectura, así que un 0 puede ser un dato faltante.
-      <b>Valor pegado</b>: tramos de 30 o más filas seguidas con exactamente el mismo valor distinto de 0 (sensor congelado;
-      con aire limpio es normal que el sensor repita el mismo entero varios minutos).
-      <b>Atípicos</b>: valores sobre Q3 + 3×IQR de su propio equipo. <b>Orden PM</b>: filas donde PM1 &gt; PM2.5 o PM2.5 &gt; PM10
-      (físicamente imposible). <b>Intervalo</b>: tiempo entre filas consecutivas (ideal 60 s).
-    </div>
-  </section>
-
-  <section class="card ancho">
-    <div class="rangos" id="sel-var">
-      <button data-v="pm25" class="on">PM2.5</button>
-      <button data-v="pm10">PM10</button>
-      <button data-v="pm1">PM1</button>
-      <button data-v="temp">Temp.</button>
-      <button data-v="hum">Humedad</button>
-    </div>
-    <h2 id="tit-serie">Series superpuestas</h2>
-    <div id="g-serie" class="g"></div>
   </section>
 
   <section class="card">
@@ -259,7 +283,7 @@
     <div id="g-comp" class="g"></div>
   </section>
   <section class="card">
-    <h2>Distribución de valores</h2>
+    <h2>Distribución de promedios horarios</h2>
     <div id="g-box" class="g"></div>
   </section>
 
@@ -268,6 +292,18 @@
     <div id="g-dif" class="g"></div>
     <div class="nota">Sirve para ver si la diferencia depende de la hora del día, la temperatura o la humedad (deriva).
       En todos los gráficos de tiempo, una hora sin promedio válido queda en blanco: las líneas nunca unen datos faltantes.</div>
+  </section>
+
+  <section class="card ancho">
+    <h2>Calidad de los datos crudos (por minuto, periodo elegido)</h2>
+    <div class="tabla-scroll" id="tabla-calidad"></div>
+    <div class="nota">
+      <b>Ceros</b>: el firmware antiguo envía 0 cuando el sensor no entrega lectura, así que un 0 puede ser un dato faltante.
+      <b>Valor pegado</b>: tramos de 30 o más filas seguidas con exactamente el mismo valor distinto de 0 (sensor congelado;
+      con aire limpio es normal que el sensor repita el mismo entero varios minutos).
+      <b>Atípicos</b>: valores sobre Q3 + 3×IQR de su propio equipo. <b>Orden PM</b>: filas donde PM1 &gt; PM2.5 o PM2.5 &gt; PM10
+      (físicamente imposible). <b>Intervalo</b>: tiempo entre filas consecutivas (ideal 60 s).
+    </div>
   </section>
 </main>
 
@@ -312,7 +348,7 @@ const TZ = "America/Santiago";
 // Referencia: PM2.5 horario de la estación SINCA junto a los sensores, en archivos CSV tal como los descarga
 // sinca.mma.gob.cl (FECHA (YYMMDD);HORA (HHMM);validados;preliminares;no validados). Para sumar días, sube el CSV
 // a la carpeta "referencia" del repositorio y agrega su nombre aquí.
-const REFERENCIAS = ["referencia/datos_261215_261216.csv"];
+const REFERENCIAS = ["referencia/datos_261215_261219.csv"];
 // Hora del archivo SINCA: hora estándar de Chile (UTC−4, sin horario de verano) y marca el FIN del promedio
 // (0100 = 00:00–01:00). Verificado con los datos del 15 y 16-12-2026: es la alineación con mejor correlación.
 const REF_UTC_OFFSET_H = -4;
@@ -324,7 +360,7 @@ const datos = { hp44: new Map(), hp30: new Map() };   // ms UTC -> fila
 const cargadoDesde = { hp44: Infinity, hp30: Infinity };
 const letras = {};                                     // "hojaId|pestaña" -> {col: letra}
 const errores = { hp44: [], hp30: [] };
-let vista = "hp44", rangoH = 24, rangoComp = 24, varComp = "pm25";
+let vista = "hp44", rangoH = 24, rangoComp = 0, varComp = "pm25";
 
 const $ = id => document.getElementById(id);
 const fmtHora = new Intl.DateTimeFormat("es-CL", { timeZone: TZ, day: "2-digit", month: "2-digit",
@@ -663,14 +699,17 @@ function horarios(filas, campo, claveFn) {
   for (const [h, m] of porHora) if (m.size >= MIN_POR_HORA) out.set(h, media([...m.values()]));
   return out;
 }
-function mejorDesfase(sensor, ref) {   // desfase (h) entre -2 y +2 con mayor r
-  let mejor = null;
+const MARGEN_DESFASE_R = 0.05;   // solo se avisa si correr la referencia mejora r en más que esto
+function mejorDesfase(sensor, ref) {   // desfase (h) entre -2 y +2 con mayor r; r0 = sin desfase
+  let mejor = null, r0 = null;
   for (let lag = -2; lag <= 2; lag++) {
     const x = [], y = [];
     for (const [h, v] of sensor) { const rf = ref.get(h + lag * 3600e3); if (rf) { x.push(rf.v); y.push(v); } }
     const { r } = regresion(x, y);
+    if (lag === 0) r0 = r;
     if (r != null && (!mejor || r > mejor.r)) mejor = { lag, r };
   }
+  if (mejor) { mejor.r0 = r0; mejor.claro = mejor.lag !== 0 && r0 != null && mejor.r - r0 > MARGEN_DESFASE_R; }
   return mejor;
 }
 
@@ -924,18 +963,8 @@ function pintarGraficosComp(f44, f30, ac, ini, fin) {
   // grilla de horas: hora sin promedio válido = null (corte en la línea)
   const gH = mapa => { const x = [], y = []; for (let h = Math.floor(ini / 3600e3) * 3600e3; h <= fin; h += 3600e3) { x.push(finHora(h)); y.push(mapa.has(h) ? mapa.get(h) : null); } return { x, y }; };
   const s44 = gH(a.h44), s30 = gH(a.h30);
-  const trRef = [];
-  if (v === "pm25" && referencia.size) {
-    const x = [], y = [];
-    for (let h = Math.floor(ini / 3600e3) * 3600e3; h <= fin; h += 3600e3) {
-      const rf = referencia.get(h);
-      x.push(finHora(h)); y.push(rf ? rf.v : null);   // hora sin dato = corte
-    }
-    if (y.some(z => z != null)) trRef.push({ x, y, name: "SINCA (horario)", type: "scatter", mode: "lines+markers",
-      line: { color: "#1d2330", width: 2, dash: "dash" }, marker: { size: 7, color: "#1d2330", symbol: "diamond" }, connectgaps: false });
-  }
-  const ymaxS = V.pm ? Math.max(5, maxDe([s44.y, s30.y, ...trRef.map(t => t.y)])) * 1.15 : null;
-  Plotly.react("g-serie", [...trRef,
+  const ymaxS = V.pm ? Math.max(5, maxDe([s44.y, s30.y])) * 1.15 : null;
+  Plotly.react("g-serie", [
     { ...s44, name: "HP44", type: "scatter", mode: "lines+markers", marker: { size: 6 }, line: { color: EQUIPOS.hp44.color, width: 1.6 }, connectgaps: false },
     { ...s30, name: "HP30", type: "scatter", mode: "lines+markers", marker: { size: 6 }, line: { color: EQUIPOS.hp30.color, width: 1.6 }, connectgaps: false },
   ], { margin: { t: 6, b: 30, l: 45, r: 10 }, xaxis: { type: "date", range: rangoX }, shapes: V.pm ? bandasPM(ymaxS) : [],
@@ -1006,7 +1035,8 @@ function pintarGraficosComp(f44, f30, ac, ini, fin) {
 
 function pintarReferencia() {
   const visible = referencia.size > 0;
-  for (const id of ["sec-ref", "sec-ref-disp", "sec-ref-serie"]) $(id).classList.toggle("oculto", !visible);
+  for (const id of ["bloque-ref", "sec-ref", "sec-ref-disp", "sec-ref-serie", "sec-ref-ba", "sec-ref-perfil", "sec-ref-dia", "sec-ref-tabla-dia"])
+    $(id).classList.toggle("oculto", !visible);
   if (!visible) return;
   $("conv-ref").textContent = `se asume UTC${REF_UTC_OFFSET_H >= 0 ? "+" : "−"}${Math.abs(REF_UTC_OFFSET_H)} y hora de ${REF_HORA_ES_FIN ? "fin" : "inicio"} del promedio`;
   const c44 = campo44("pm25");
@@ -1018,7 +1048,10 @@ function pintarReferencia() {
   const c = { hp44: concordancia(R, A), hp30: concordancia(R, B), entre: concordancia(A, B) };
   const lag = { hp44: mejorDesfase(h44, referencia), hp30: mejorDesfase(h30, referencia) };
   const nRef = referencia.size, hs = [...referencia.keys()];
-  const estados = [...new Set([...referencia.values()].map(x => x.estado))].join(", ");
+  const conteo = {}; for (const x of referencia.values()) conteo[x.estado] = (conteo[x.estado] || 0) + 1;
+  const plural = { validado: "validados", preliminar: "preliminares", "no validado": "no validados" };
+  const estados = Object.entries(conteo).map(([k, n]) => `${f(n)} ${n > 1 ? plural[k] : k}`).join(", ");
+  $("periodo-ref").textContent = `${fmtHora.format(new Date(Math.min(...hs)))} → ${fmtHora.format(new Date(Math.max(...hs) + 3600e3))}, ${f(nRef)} horas`;
 
   // veredicto
   let ver;
@@ -1037,10 +1070,10 @@ function pintarReferencia() {
       Sesgo frente a SINCA: ${N("hp44")} ${sg(c.hp44.sesgo)} µg/m³, ${N("hp30")} ${sg(c.hp30.sesgo)} µg/m³
       (SINCA promedió ${f(c.hp44.mx, 1)} µg/m³).
       ${c.hp44.mx < 10 ? "Ojo: con concentraciones tan bajas, unos pocos µg/m³ de diferencia pesan mucho en R² y CCC; la comparación será más concluyente en días con más contaminación." : ""}`;
-    const malDesfase = ["hp44", "hp30"].filter(k => lag[k] && lag[k].lag !== 0);
-    if (malDesfase.length) ver += `<br><span class="med">Aviso:</span> ${malDesfase.map(k => `${N(k)} correlaciona mejor con SINCA corrido ${lag[k].lag > 0 ? "+" : ""}${lag[k].lag} h`).join("; ")}. Si ambos coinciden, revisar la hora de la referencia.`;
+    const malDesfase = ["hp44", "hp30"].filter(k => lag[k] && lag[k].claro);
+    if (malDesfase.length) ver += `<br><span class="med">Aviso:</span> ${malDesfase.map(k => `${N(k)} correlaciona claramente mejor con SINCA corrido ${lag[k].lag > 0 ? "+" : ""}${lag[k].lag} h (r ${f(lag[k].r, 2)} vs ${f(lag[k].r0, 2)})`).join("; ")}. Si ambos coinciden, revisar la hora de la referencia.`;
   }
-  $("veredicto-ref").innerHTML = ver + `<div class="nota">HP44 usa su <b>${base}</b> de cada minuto (selector de arriba). Datos SINCA: ${estados}.</div>`;
+  $("veredicto-ref").innerHTML = ver + `<div class="nota">HP44 usa su <b>${base}</b> de cada minuto (selector de arriba). Horas SINCA: ${estados}.</div>`;
 
   // tabla
   const s = x => conSigno(x, 1);
@@ -1054,7 +1087,7 @@ function pintarReferencia() {
     <td class="${k ? mejor(k, "sesgo", false) : ""}">${s(cc.sesgo)}</td><td class="${k ? mejor(k, "mae", false) : ""}">${f(cc.mae, 1)}</td>
     <td class="${k ? mejor(k, "rmse", false) : ""}">${f(cc.rmse, 1)}</td><td>${f(cc.r, 3)}</td>
     <td class="${k ? mejor(k, "r2") : ""}"><b>${f(cc.r2, 3)}</b></td><td class="${k ? mejor(k, "ccc") : ""}"><b>${f(cc.ccc, 3)}</b></td>
-    <td>${f(cc.a, 2)}</td><td>${s(cc.b)}</td><td>${dl ? (dl.lag > 0 ? "+" : "") + dl.lag + " h" : "—"}</td></tr>`;
+    <td>${f(cc.a, 2)}</td><td>${s(cc.b)}</td><td>${dl ? `${dl.lag > 0 ? "+" : ""}${dl.lag} h${dl.lag !== 0 ? ` <span style="color:var(--muted)">(r ${f(dl.r, 2)} vs ${f(dl.r0, 2)} sin desfase)</span>` : ""}` : "—"}</td></tr>`;
   $("tabla-ref").innerHTML = `<table class="t"><thead><tr><th>Comparación (y vs x)</th><th>Horas</th><th>Media x</th><th>Media y</th>
     <th>Sesgo y−x</th><th>MAE</th><th>RMSE</th><th>r</th><th>R²</th><th>CCC Lin</th><th>Pendiente</th><th>Intercepto</th><th>Desfase óptimo</th></tr></thead><tbody>
     ${fila(`<span class="c44"><b>HP44</b></span> vs SINCA`, "hp44", R, c.hp44, lag.hp44)}
@@ -1078,16 +1111,68 @@ function pintarReferencia() {
     xaxis: { title: { text: "SINCA PM2.5 (µg/m³)" }, range: [0, lim] }, yaxis: { title: { text: "Sensor PM2.5 (µg/m³)" }, range: [0, lim] } }, cfgPlot);
 
   // serie horaria (grilla de horas: sin dato = blanco)
-  const h0 = Math.min(...hs), h1 = Math.max(...hs), X = [], YR = [], Y4 = [], Y3 = [];
+  const h0 = Math.min(...hs), h1 = Math.max(...hs), X = [], YR = [], Y4 = [], Y3 = [], TR = [];
   for (let h = h0; h <= h1; h += 3600e3) {
-    X.push(finHora(h)); YR.push(referencia.get(h)?.v ?? null); Y4.push(h44.get(h) ?? null); Y3.push(h30.get(h) ?? null);
+    const rf = referencia.get(h);
+    X.push(finHora(h)); YR.push(rf?.v ?? null); TR.push(rf ? rf.estado : "sin dato"); Y4.push(h44.get(h) ?? null); Y3.push(h30.get(h) ?? null);
   }
+  const ymaxR = Math.max(10, maxDe([YR, Y4, Y3])) * 1.12;
   Plotly.react("g-ref-serie", [
-    { x: X, y: YR, name: "SINCA", type: "scatter", mode: "lines+markers", line: { color: "#1d2330", width: 2, dash: "dash" }, marker: { size: 6, symbol: "diamond" }, connectgaps: false },
+    { x: X, y: YR, name: "SINCA", type: "scatter", mode: "lines+markers", line: { color: "#1d2330", width: 2, dash: "dash" },
+      marker: { size: 7, symbol: "diamond", color: "#1d2330" }, connectgaps: false, customdata: TR,
+      hovertemplate: "SINCA %{y} (%{customdata})<extra></extra>" },
     { x: X, y: Y4, name: "HP44", type: "scatter", mode: "lines+markers", line: { color: EQUIPOS.hp44.color, width: 1.6 }, marker: { size: 5 }, connectgaps: false },
     { x: X, y: Y3, name: "HP30", type: "scatter", mode: "lines+markers", line: { color: EQUIPOS.hp30.color, width: 1.6 }, marker: { size: 5 }, connectgaps: false },
-  ], { margin: { t: 6, b: 30, l: 45, r: 10 }, xaxis: { type: "date" }, yaxis: { rangemode: "tozero", title: { text: "µg/m³" } },
-    legend: { orientation: "h", y: 1.14, x: 0 }, hovermode: "x unified" }, cfgPlot);
+  ], { margin: { t: 6, b: 30, l: 45, r: 10 }, xaxis: { type: "date" }, yaxis: { range: [-ymaxR * 0.03, ymaxR], zeroline: false, title: { text: "µg/m³" } },
+    shapes: bandasPM(ymaxR), legend: { orientation: "h", y: 1.1, x: 0 }, hovermode: "x unified" }, cfgPlot);
+
+  // error de cada sensor vs SINCA
+  const shB = [{ type: "line", xref: "paper", x0: 0, x1: 1, y0: 0, y1: 0, line: { color: "#9aa0a6", width: 1 } }];
+  for (const k of ["hp44", "hp30"]) if (c[k].sesgo != null)
+    shB.push({ type: "line", xref: "paper", x0: 0, x1: 1, y0: c[k].sesgo, y1: c[k].sesgo, line: { color: EQUIPOS[k].color, width: 1.5, dash: "dash" } });
+  const txtH = horas.map(h => fmtHora.format(new Date(h + 3600e3)));
+  Plotly.react("g-ref-ba", [
+    { x: R, y: A.map((v, i) => v - R[i]), type: "scatter", mode: "markers", name: `HP44 (sesgo ${conSigno(c.hp44.sesgo, 1)})`,
+      marker: { size: 8, color: EQUIPOS.hp44.color, opacity: .75 }, text: txtH, hovertemplate: "%{text}<br>SINCA %{x}<br>HP44 − SINCA %{y:.1f}<extra></extra>" },
+    { x: R, y: B.map((v, i) => v - R[i]), type: "scatter", mode: "markers", name: `HP30 (sesgo ${conSigno(c.hp30.sesgo, 1)})`,
+      marker: { size: 8, color: EQUIPOS.hp30.color, opacity: .75, symbol: "square" }, text: txtH, hovertemplate: "%{text}<br>SINCA %{x}<br>HP30 − SINCA %{y:.1f}<extra></extra>" },
+  ], { margin: { t: 6, b: 40, l: 50, r: 10 }, shapes: shB, legend: { orientation: "h", y: 1.14, x: 0 },
+    xaxis: { title: { text: "SINCA PM2.5 (µg/m³)" } }, yaxis: { title: { text: "Sensor − SINCA (µg/m³)" } } }, cfgPlot);
+
+  // perfil diario (hora del día, rotulada al fin de la hora)
+  const porHd = Array.from({ length: 24 }, () => ({ r: [], a: [], b: [] }));
+  horas.forEach((h, i) => { const hd = +isoChile(h + 3600e3).slice(11, 13); porHd[hd].r.push(R[i]); porHd[hd].a.push(A[i]); porHd[hd].b.push(B[i]); });
+  const XH = porHd.map((_, i) => String(i).padStart(2, "0"));
+  const pm = k => porHd.map(x => x[k].length ? media(x[k]) : null);
+  Plotly.react("g-ref-perfil", [
+    { x: XH, y: pm("r"), name: "SINCA", type: "scatter", mode: "lines+markers", line: { color: "#1d2330", width: 2, dash: "dash" }, marker: { symbol: "diamond", size: 7 }, connectgaps: false },
+    { x: XH, y: pm("a"), name: "HP44", type: "scatter", mode: "lines+markers", line: { color: EQUIPOS.hp44.color, width: 1.8 }, connectgaps: false },
+    { x: XH, y: pm("b"), name: "HP30", type: "scatter", mode: "lines+markers", line: { color: EQUIPOS.hp30.color, width: 1.8 }, connectgaps: false },
+  ], { margin: { t: 6, b: 45, l: 45, r: 10 }, legend: { orientation: "h", y: 1.14, x: 0 }, hovermode: "x unified",
+    xaxis: { title: { text: "Hora del día (fin de la hora, hora de Chile)" }, type: "category", tickangle: 0 }, yaxis: { rangemode: "tozero", title: { text: "µg/m³" } } }, cfgPlot);
+
+  // promedios diarios (día de Chile; válido con >= 18 horas)
+  const dias = new Map();
+  const sumar = (mapa, k) => { for (const [h, v] of mapa) { if (h < h0 || h > h1) continue; const d = isoChile(h).slice(0, 10);
+    if (!dias.has(d)) dias.set(d, { r: [], a: [], b: [] }); dias.get(d)[k].push(v); } };
+  sumar(new Map([...referencia].map(([h, x]) => [h, x.v])), "r"); sumar(h44, "a"); sumar(h30, "b");
+  const D = [...dias.entries()].sort((x, y) => x[0] < y[0] ? -1 : 1).map(([d, x]) => {
+    const prom = arr => ({ v: arr.length ? media(arr) : null, n: arr.length, ok: arr.length >= 18 });
+    return { d, r: prom(x.r), a: prom(x.a), b: prom(x.b) };
+  });
+  const etD = D.map(x => x.d.slice(8, 10) + "/" + x.d.slice(5, 7));
+  const barra = (k, nombre, color) => ({ x: etD, y: D.map(x => x[k].ok ? x[k].v : null), name: nombre, type: "bar", marker: { color },
+    text: D.map(x => x[k].ok ? f(x[k].v, 1) : ""), textposition: "outside", hovertemplate: `${nombre} %{y:.1f} µg/m³<extra></extra>` });
+  Plotly.react("g-ref-dia", [barra("r", "SINCA", "#1d2330"), barra("a", "HP44", EQUIPOS.hp44.color), barra("b", "HP30", EQUIPOS.hp30.color)],
+    { barmode: "group", margin: { t: 16, b: 30, l: 45, r: 10 }, legend: { orientation: "h", y: 1.14, x: 0 },
+      yaxis: { rangemode: "tozero", title: { text: "µg/m³ (promedio 24 h)" } } }, cfgPlot);
+  const celda = x => x.v == null ? "—" : x.ok ? f(x.v, 1) : `(${f(x.v, 1)})`;
+  const dif = (x, r) => x.ok && r.ok ? conSigno(x.v - r.v, 1) : "—";
+  $("tabla-dia").innerHTML = `<table class="t"><thead><tr><th>Día</th><th>SINCA</th><th>Horas</th><th class="c44">HP44</th><th>Horas</th>
+    <th class="c30">HP30</th><th>Horas</th><th class="c44">HP44 − SINCA</th><th class="c30">HP30 − SINCA</th><th>HP30 − HP44</th></tr></thead><tbody>
+    ${D.map(x => `<tr><td>${x.d.slice(8, 10)}/${x.d.slice(5, 7)}/${x.d.slice(0, 4)}</td><td><b>${celda(x.r)}</b></td><td>${x.r.n}</td>
+      <td class="c44">${celda(x.a)}</td><td>${x.a.n}</td><td class="c30">${celda(x.b)}</td><td>${x.b.n}</td>
+      <td>${dif(x.a, x.r)}</td><td>${dif(x.b, x.r)}</td><td>${dif(x.b, x.a)}</td></tr>`).join("")}</tbody></table>`;
 }
 
 // ---------------------- Navegación y ciclo ----------------------

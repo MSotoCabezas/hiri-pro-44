@@ -17,6 +17,13 @@ Página estática con tres pestañas:
 con dato), con sesgo, MAE, RMSE, r, **R²**, **CCC de Lin**, recta de ajuste y desfase óptimo, y dice qué sensor se
 parece más a la referencia (mayor CCC), usando solo las horas en que los tres tienen dato.
 
+La pestaña de comparación tiene dos bloques:
+1. **Comparación con SINCA** (todas las horas con dato de la estación): veredicto y tabla (R², CCC de Lin, sesgo, RMSE,
+   desfase óptimo), serie horaria del periodo SINCA con los tres, dispersión, error de cada sensor vs SINCA, perfil
+   diario promedio por hora del día y promedios diarios (gráfico y tabla, día válido con ≥ 18 horas).
+2. **HP30 vs HP44** (periodo elegido, por defecto todo): concordancia horaria de PM1, PM2.5, PM10, temperatura y humedad,
+   series, dispersión, Bland-Altman, completitud por hora, distribución, diferencia en el tiempo y calidad de datos crudos.
+
 Para agregar más días de referencia: descarga el CSV desde sinca.mma.gob.cl (PM2.5, horario), súbelo a la carpeta
 `referencia/` y agrega su nombre en `REFERENCIAS` dentro de `index.html`. La hora del archivo se interpreta como hora
 estándar de Chile (UTC−4) y como fin del promedio (`REF_UTC_OFFSET_H`, `REF_HORA_ES_FIN`); el dashboard muestra el
