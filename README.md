@@ -26,7 +26,7 @@ La pestaña de comparación tiene dos bloques:
 
 Para agregar más días de referencia: descarga el CSV desde sinca.mma.gob.cl (PM2.5, horario), súbelo a la carpeta
 `referencia/` y agrega su nombre en `REFERENCIAS` dentro de `index.html`. La hora del archivo se interpreta como hora
-estándar de Chile (UTC−4) y como fin del promedio (`REF_UTC_OFFSET_H`, `REF_HORA_ES_FIN`); el dashboard muestra el
+estándar de Chile (UTC−4) y como **inicio** del promedio, "0800" = 08:00–09:00 (`REF_UTC_OFFSET_H`, `REF_HORA_ES_FIN`); el dashboard muestra el
 "desfase óptimo" para confirmar que la alineación es correcta (debe dar 0 h).
 
 **Toda la comparación es horaria:** cada equipo se lleva a promedios horarios (mínimo 45 de 60 minutos con dato; la

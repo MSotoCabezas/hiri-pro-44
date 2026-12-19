@@ -164,7 +164,7 @@
       </select>
     </label>
     <span>Toda la comparación usa <b>promedios horarios</b> (mínimo <span class="min-hora"></span> de 60 minutos con dato),
-      rotulados al <b>fin</b> de la hora como SINCA: 15:00 = promedio de 14:00 a 15:00. Hora oficial de Chile.</span>
+      rotulados al <b>fin</b> de la hora: 15:00 = promedio de 14:00 a 15:00 (el dato SINCA «1400» aparece a las 15:00). Hora oficial de Chile.</span>
   </div>
 
   <section class="card ancho">
@@ -349,10 +349,11 @@ const TZ = "America/Santiago";
 // sinca.mma.gob.cl (FECHA (YYMMDD);HORA (HHMM);validados;preliminares;no validados). Para sumar días, sube el CSV
 // a la carpeta "referencia" del repositorio y agrega su nombre aquí.
 const REFERENCIAS = ["referencia/datos_261215_261219.csv"];
-// Hora del archivo SINCA: hora estándar de Chile (UTC−4, sin horario de verano) y marca el FIN del promedio
-// (0100 = 00:00–01:00). Verificado con los datos del 15 y 16-12-2026: es la alineación con mejor correlación.
+// Hora del archivo SINCA: hora estándar de Chile (UTC−4, sin horario de verano) y marca el INICIO del promedio
+// (0800 = 08:00–09:00 UTC−4). Elegido el 19-12-2026 con los datos del 15 al 19-12: con esta convención los alzas de
+// la mañana de SINCA y de ambos sensores coinciden (con "fin de la hora" los sensores aparecían 1 h atrasados).
 const REF_UTC_OFFSET_H = -4;
-const REF_HORA_ES_FIN = true;
+const REF_HORA_ES_FIN = false;
 const MIN_POR_HORA = 45;     // minutos con PM2.5 válido para que el promedio horario de un sensor cuente (75 %)
 // =========================================================
 
