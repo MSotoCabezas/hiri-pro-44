@@ -172,7 +172,7 @@ function resumen(clave, ini, fin) {
       const desde = Math.max(2, ultima - FILAS_A_LEER + 1);
       const filas = h.getRange(desde, 1, ultima - desde + 1, nCol).getDisplayValues();
       for (const r of filas) {
-        const t = Date.parse(r[iF].trim().replace(" ", "T") + "Z");
+        const t = msUTC(r[iF]);
         if (!(t >= ini.getTime() && t < fin.getTime())) continue;
         const m = Math.floor(t / 60000);
         if (porMin[m]) continue;                       // un valor por minuto
@@ -187,6 +187,11 @@ function resumen(clave, ini, fin) {
   };
   return { minutos: vals.filter(x => x.pm25 != null).length, pm25: media("pm25"), temp: media("temp"), hum: media("hum"),
     error: errores.length ? errores.join("; ") : "" };
+}
+// fecha_utc viene como texto "2026-12-20 7:05:00": la planilla muestra las horas 0-9 sin cero inicial.
+function msUTC(txt) {
+  const m = String(txt).trim().match(/^(\d{4})-(\d{1,2})-(\d{1,2})[ T](\d{1,2}):(\d{2})(?::(\d{2}))?/);
+  return m ? Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5], +(m[6] || 0)) : NaN;
 }
 function hojasEntre(ini, fin) {
   const h = libro().getSheetByName("HOJAS");
