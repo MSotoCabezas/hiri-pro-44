@@ -17,15 +17,18 @@ Página estática con dos pestañas:
 con dato), con sesgo, MAE, RMSE, r, **R²**, **CCC de Lin**, recta de ajuste y desfase óptimo, y dice qué sensor se
 parece más a la referencia (mayor CCC), usando solo las horas en que los tres tienen dato.
 
-**Solo datos SINCA validados o preliminares:** las horas que en el CSV solo traen valor en la columna «no validados»
-quedan fuera de la comparación (se ven como hueco).
+**Solo datos SINCA validados o preliminares:** las horas que en el CSV solo traen valor en la columna «no validados»,
+y las de valor 0 (dato inválido según el protocolo), quedan fuera de la comparación (se ven como hueco).
 
 **Corrección lineal:** el selector «Valores» (en la comparación y en el mapa) permite ver los equipos con las rectas de
 `Correccion_HIRIPRO.xlsx` (segunda tanda, 20-08 al 19-10-2026), guardadas en `CORRECCIONES` dentro de `index.html`
 para todos los HIRIPRO de esa tanda:
 - Temperatura y humedad: corregido = b0 + b1 · sensor, con recta de día o de noche (día = sol sobre el horizonte).
 - PM2.5: corregido = (sensor − b0) / b1, con recta para HR < 85 % o HR ≥ 85 % según la humedad cruda del sensor.
-- En la comparación se corrige cada promedio horario (como en el Excel); en el mapa, cada minuto.
+- Sigue el «Protocolo de corrección de sensores» (16-11-2026): PM2.5 corregido negativo = 0, humedad limitada a 0–100 %,
+  valores 0 de SINCA excluidos como dato inválido (los 0 del sensor sí son válidos).
+- En la comparación se corrige cada promedio horario (como en el Excel); en el mapa, cada minuto con la recta de su hora
+  (humedad cruda promedio y día o noche de esa hora).
 
 La pestaña de comparación tiene dos bloques:
 1. **Comparación con SINCA** (todas las horas con dato de la estación): veredicto y tabla (R², CCC de Lin, sesgo, RMSE,

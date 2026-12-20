@@ -398,12 +398,13 @@
       <dt>Desfase óptimo</dt><dd>Corrimiento de horas con el que el sensor mejor se correlaciona con SINCA; debería ser 0. Solo se avisa si
         el corrimiento mejora r en más de 0,05. Convención usada: <span id="conv-ref"></span>.</dd>
       <dt>Verde</dt><dd>El sensor que sale mejor en ese indicador.</dd>
-      <dt>SINCA</dt><dd>Solo horas validadas o preliminares; las horas no validadas no entran en la comparación.</dd>
+      <dt>SINCA</dt><dd>Solo horas validadas o preliminares; las horas no validadas y los valores 0 (dato inválido según el protocolo) no entran en la comparación.</dd>
     </dl></details>
     <details class="como"><summary>¿Qué rectas usa la corrección lineal?</summary>
       <p style="margin:0 0 6px">Del archivo Correccion_HIRIPRO.xlsx (segunda tanda, 20-08 al 19-10-2026). Temperatura y humedad: corregido = b0 + b1 · sensor,
-        con recta de día o de noche. PM2.5: corregido = (sensor − b0) / b1, con recta según la humedad cruda del sensor. En la comparación se corrige
-        cada promedio horario (igual que en el Excel); en el mapa en vivo, cada minuto.</p>
+        con recta de día o de noche. PM2.5: corregido = (sensor − b0) / b1, con recta según la humedad cruda del sensor. Valores corregidos negativos de PM2.5 pasan a 0 y la humedad se limita a 0–100 %
+        (protocolo de corrección de sensores, 16-11-2026). En la comparación se corrige cada promedio horario; en el mapa en vivo cada minuto
+        se corrige con la recta de su hora (humedad promedio y día o noche de esa hora).</p>
       <div class="tabla-scroll" id="rectas-ref"></div>
     </details>
     </div>
@@ -982,19 +983,20 @@ function pintarLeyenda() {
   $("ley-hora").textContent = fmtLargo.format(new Date()) + " · hora de Chile";
 }
 
-// Filas que muestra el mapa: crudas, o corregidas minuto a minuto (PM2.5, su mediana, temperatura y humedad).
-const cacheCorr = new WeakMap();
+// Filas que muestra el mapa: crudas, o corregidas (PM2.5, su mediana, temperatura y humedad). Como pide el protocolo,
+// cada minuto se corrige con la recta de SU HORA: tramo según la humedad cruda promedio de esa hora (en la hora en curso,
+// la de los minutos ya recibidos) y día o noche según el inicio de la hora.
 function filasVivo(clave) {
   const t = ordenadas(clave);
   if (!conCorreccion() || !rectasDe(clave)) return t;
+  const fn = EQUIPOS[clave].tipo === "instantaneo" ? claveMinuto30 : claveMinuto;
+  const horaDe = r => Math.floor((fn(r) - 1) / 60) * 3600e3;
+  const humHora = new Map();
+  for (const r of t) if (r.hum != null) { const h = horaDe(r), a = humHora.get(h) || [0, 0]; a[0] += r.hum; a[1]++; humHora.set(h, a); }
   return t.map(r => {
-    let c = cacheCorr.get(r);
-    if (!c) {
-      c = { ...r, corregida: true };
-      for (const [campo, v] of [["pm25", "pm25"], ["pm25_med", "pm25"], ["temp", "temp"], ["hum", "hum"]])
-        if (r[campo] != null) c[campo] = corregir(clave, v, r[campo], r.hum, r.ms);
-      cacheCorr.set(r, c);
-    }
+    const h = horaDe(r), a = humHora.get(h), hh = a ? a[0] / a[1] : null, c = { ...r, corregida: true };
+    for (const [campo, v] of [["pm25", "pm25"], ["pm25_med", "pm25"], ["temp", "temp"], ["hum", "hum"]])
+      if (r[campo] != null) c[campo] = corregir(clave, v, r[campo], hh, h);
     return c;
   });
 }
@@ -1087,7 +1089,8 @@ function concordancia(x, y) {
 }
 
 // ---------------------- Referencia SINCA ----------------------
-let refNoValidadas = 0;          // horas SINCA que solo tenían dato "no validado" (excluidas)
+let refNoValidadas = 0, refCeros = 0;   // horas SINCA excluidas: solo "no validado" / valor 0
+let _x;          // horas SINCA que solo tenían dato "no validado" (excluidas)
 const referencia = new Map();   // inicio de la hora (ms UTC) -> { v, estado }
 let referenciaCargada = null, erroresRef = [];
 async function cargarReferencia() {
@@ -1108,6 +1111,7 @@ async function cargarReferencia() {
             const t = (p[2 + i] || "").trim().replace(",", ".");
             if (t !== "" && isFinite(+t)) { v = +t; estado = estados[i]; break; }
           }
+          if (v === 0) { refCeros++; continue; }   // protocolo: un 0 de PM2.5 de SINCA es dato inválido
           if (v == null) {
             const nv = (p[4] || "").trim().replace(",", ".");
             if (nv !== "" && isFinite(+nv)) refNoValidadas++;
@@ -1534,7 +1538,8 @@ function pintarReferencia() {
   const conteo = {}; for (const x of referencia.values()) conteo[x.estado] = (conteo[x.estado] || 0) + 1;
   const plural = { validado: "validados", preliminar: "preliminares", "no validado": "no validados" };
   const estados = Object.entries(conteo).map(([k, n]) => `${f(n)} ${n > 1 ? plural[k] : k}`).join(", ")
-    + (refNoValidadas ? ` (${f(refNoValidadas)} ${refNoValidadas > 1 ? "horas no validadas quedan fuera" : "hora no validada queda fuera"})` : "");
+    + (refNoValidadas ? ` (${f(refNoValidadas)} ${refNoValidadas > 1 ? "horas no validadas quedan fuera" : "hora no validada queda fuera"})` : "")
+    + (refCeros ? `; ${f(refCeros)} ${refCeros > 1 ? "horas con valor 0 quedan fuera" : "hora con valor 0 queda fuera"} (dato inválido)` : "");
   $("periodo-ref").textContent = `${fmtHora.format(new Date(Math.min(...hs)))} → ${fmtHora.format(new Date(Math.max(...hs) + 3600e3))}, ${f(nRef)} horas`;
 
   // veredicto
