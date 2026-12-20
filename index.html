@@ -220,6 +220,23 @@
   .tarj .catn { font-size:13px; font-weight:600; }
   .lista-sens .nom { font-size:13px; color:var(--text); }
   .hint { color:var(--muted); font-size:11.5px; margin:8px 2px 0; line-height:1.4; }
+  .fila-grupo { display:flex; gap:6px; }
+  .fila-grupo select { flex:1; min-width:0; }
+  .btn-sec { border:1px solid var(--line); background:#fff; border-radius:6px; padding:4px 8px; font-family:inherit; font-size:12px; cursor:pointer; color:var(--marca); }
+  .btn-sec:hover { background:var(--marca-suave); }
+  #dlg-grupo { border:0; border-radius:12px; padding:18px; width:min(360px, 92vw); box-shadow:0 12px 40px rgba(0,0,0,.25); font-size:13px; }
+  #dlg-grupo::backdrop { background:rgba(15,30,30,.35); }
+  #dlg-grupo h2 { margin:0 0 10px; font-size:16px; font-weight:600; color:var(--marca); }
+  #dlg-grupo label.campo { display:block; margin:10px 0 4px; color:#555; font-size:12px; }
+  #dlg-grupo input[type=text], #dlg-grupo input[type=password], #dlg-grupo select { width:100%; box-sizing:border-box; padding:6px 8px; border:1px solid var(--line); border-radius:6px; font-family:inherit; font-size:13px; }
+  #dlg-grupo .sens-check { display:grid; grid-template-columns:repeat(3, 1fr); gap:6px; }
+  #dlg-grupo .sens-check label { display:flex; align-items:center; gap:5px; border:1px solid var(--line); border-radius:6px; padding:5px 7px; cursor:pointer; }
+  #dlg-grupo .acciones { display:flex; gap:8px; margin-top:14px; }
+  #dlg-grupo .acciones .prim { background:var(--marca); color:#fff; border:0; border-radius:6px; padding:7px 14px; cursor:pointer; font-family:inherit; font-size:13px; }
+  #dlg-grupo .acciones .peligro { color:var(--bad); border-color:#f2c4c5; }
+  #dlg-grupo .acciones .der { margin-left:auto; }
+  #dlg-msg { min-height:16px; margin-top:10px; font-size:12px; }
+  #dlg-msg.error { color:var(--bad); } #dlg-msg.ok { color:var(--ok); }
   footer { line-height:1.6; }
   #tarjeta-movil { display:none; }
   .js-plotly-plot, .maplibregl-canvas-container { -webkit-tap-highlight-color:transparent; }
@@ -338,10 +355,33 @@
       <option value="">Crudos</option>
       <option value="lin">Con corrección lineal</option>
     </select>
+    <h3>Grupo</h3>
+    <div class="fila-grupo">
+      <select id="sel-grupo"><option value="">Todos los sensores</option></select>
+      <button class="btn-sec" id="btn-grupo" title="Crear, editar o borrar grupos">Editar</button>
+    </div>
     <h3>Sensores</h3>
     <div class="lista-sens" id="lista-sens"></div>
     <p class="hint">Toca un círculo del mapa o un sensor de la lista para ver su tarjeta y su gráfico.</p>
   </section>
+
+  <dialog id="dlg-grupo">
+    <h2>Grupos de sensores</h2>
+    <label class="campo" for="dlg-cual">Grupo</label>
+    <select id="dlg-cual"></select>
+    <label class="campo" for="dlg-nombre">Nombre</label>
+    <input type="text" id="dlg-nombre" maxlength="30" placeholder="por ejemplo: terreno">
+    <label class="campo">Sensores del grupo</label>
+    <div class="sens-check" id="dlg-sens"></div>
+    <label class="campo" for="dlg-clave">Clave de edición</label>
+    <input type="password" id="dlg-clave" autocomplete="current-password">
+    <div class="acciones">
+      <button class="prim" id="dlg-guardar">Guardar</button>
+      <button class="btn-sec peligro" id="dlg-borrar">Borrar</button>
+      <button class="btn-sec der" id="dlg-cerrar">Cerrar</button>
+    </div>
+    <div id="dlg-msg"></div>
+  </dialog>
 
   <div class="flot" id="leyenda">
     <div id="ley-tit"></div>
@@ -564,6 +604,9 @@ const EQUIPOS = {
   hp29: { nombre: "HP29", serie: "HIRIPRO-29", color: "#8e44ad", pestana: "HP29", tipo: "minuto", envioMin: 15, cols: null },
 };
 EQUIPOS.hp29.cols = EQUIPOS.hp44.cols;
+// Grupos de sensores: Apps Script "HIRI PRO - Grupos y reportes" (cuenta msotocabezas), publicado como aplicación web.
+// Lee y guarda los grupos de la pestaña GRUPOS; el mismo script manda el reporte diario por WhatsApp.
+const GRUPOS_URL = "https://script.google.com/macros/s/AKfycbyNWHl8qxMINSu2kgYZKfoYnWK9YeptyLlZkQzMZl91FtAfZqUxCfB3u0WsWwvliVg7lg/exec";
 const OBLIGATORIAS = ["fecha_utc", "pm25"];
 const REFRESCO_MS = 60 * 1000;
 // "Atrasado" = el último dato tiene más minutos que su intervalo de envío + un margen por lo que tarda en llegar a la hoja:
@@ -1008,9 +1051,76 @@ function filasVivo(clave) {
   });
 }
 let ultimoSel = null, firmaEncuadre = "";
+// ---------------------- Grupos ----------------------
+let grupos = [], grupoSel = localStorage.getItem("hiri-grupo") || "";
+function equiposVisibles() {
+  const g = grupos.find(x => x.grupo === grupoSel), todos = Object.keys(EQUIPOS);
+  const sel = g ? g.equipos.filter(c => EQUIPOS[c]) : [];
+  return sel.length ? sel : todos;
+}
+function pintarSelGrupo() {
+  if (grupoSel && !grupos.some(g => g.grupo === grupoSel)) grupoSel = "";
+  $("sel-grupo").innerHTML = `<option value="">Todos los sensores</option>` +
+    grupos.map(g => `<option value="${esc(g.grupo)}">${esc(g.grupo)} (${g.equipos.length})</option>`).join("");
+  $("sel-grupo").value = grupoSel;
+}
+async function cargarGrupos() {
+  if (!GRUPOS_URL) { $("btn-grupo").disabled = true; return; }
+  try {
+    const r = await fetch(GRUPOS_URL, { cache: "no-store" });
+    const j = await r.json();
+    if (j.ok) grupos = j.grupos || [];
+  } catch (e) { console.warn("Grupos:", e.message); }
+  pintarSelGrupo();
+  if (vista !== "comparar" && ordenadas(selVivo).length) pintarVivo();
+}
+function elegirGrupo(nombre) {
+  grupoSel = nombre; localStorage.setItem("hiri-grupo", nombre);
+  if (vista !== "comparar") pintarVivo();
+}
+function llenarDialogo(nombre) {
+  const g = grupos.find(x => x.grupo === nombre);
+  $("dlg-cual").innerHTML = `<option value="">Nuevo grupo</option>` + grupos.map(x => `<option value="${esc(x.grupo)}">${esc(x.grupo)}</option>`).join("");
+  $("dlg-cual").value = g ? g.grupo : "";
+  $("dlg-nombre").value = g ? g.grupo : "";
+  $("dlg-sens").innerHTML = Object.entries(EQUIPOS).map(([c, e]) =>
+    `<label><input type="checkbox" value="${c}" ${g && g.equipos.includes(c) ? "checked" : ""}> ${esc(e.nombre)}</label>`).join("");
+  $("dlg-borrar").disabled = !g;
+  $("dlg-msg").textContent = ""; $("dlg-msg").className = "";
+}
+async function enviarGrupo(accion) {
+  const anterior = $("dlg-cual").value, nombre = accion === "borrar" ? anterior : $("dlg-nombre").value.trim();
+  const equipos = [...$("dlg-sens").querySelectorAll("input:checked")].map(x => x.value), clave = $("dlg-clave").value;
+  const msg = (t, cls) => { $("dlg-msg").textContent = t; $("dlg-msg").className = cls || ""; };
+  if (!nombre) return msg("Escribe un nombre para el grupo.", "error");
+  if (accion === "guardar" && !equipos.length) return msg("Elige al menos un sensor.", "error");
+  if (!clave) return msg("Escribe la clave de edición.", "error");
+  msg("Guardando…");
+  try {
+    const r = await fetch(GRUPOS_URL, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" },
+      body: JSON.stringify({ accion, grupo: nombre, anterior: anterior || nombre, equipos, clave }) });
+    const j = await r.json();
+    if (!j.ok) return msg(j.error || "No se pudo guardar.", "error");
+    sessionStorage.setItem("hiri-clave", clave);
+    await cargarGrupos();
+    if (accion === "borrar") { if (grupoSel === nombre) elegirGrupo(""); llenarDialogo(""); msg("Grupo borrado.", "ok"); }
+    else { elegirGrupo(nombre); pintarSelGrupo(); llenarDialogo(nombre); msg("Grupo guardado.", "ok"); }
+  } catch (e) { msg("Error de conexión: " + e.message, "error"); }
+}
+$("sel-grupo").addEventListener("change", e => elegirGrupo(e.target.value));
+$("btn-grupo").addEventListener("click", () => {
+  llenarDialogo(grupoSel); $("dlg-clave").value = sessionStorage.getItem("hiri-clave") || ""; $("dlg-grupo").showModal();
+});
+$("dlg-cual").addEventListener("change", e => llenarDialogo(e.target.value));
+$("dlg-guardar").addEventListener("click", () => enviarGrupo("guardar"));
+$("dlg-borrar").addEventListener("click", () => { if (confirm(`¿Borrar el grupo "${$("dlg-cual").value}"?`)) enviarGrupo("borrar"); });
+$("dlg-cerrar").addEventListener("click", () => $("dlg-grupo").close());
 function pintarVivo() {
   if (vista === "comparar") return;
-  const claves = Object.keys(EQUIPOS), clave = selVivo, info = {};
+  const claves = equiposVisibles();
+  if (!claves.includes(selVivo)) { selVivo = claves[0]; history.replaceState(null, "", "#" + selVivo); }
+  const clave = selVivo, info = {};
+  for (const c of Object.keys(EQUIPOS)) if (!claves.includes(c) && marcadores[c]) marcadores[c].m.remove();
   mostrarAvisos("aviso", claves);
   pintarEstado(clave);
   for (const c of claves) {
@@ -1027,6 +1137,7 @@ function pintarVivo() {
   for (const g of grupos) g.forEach((c, i) => { dx[c] = (i - (g.length - 1) / 2) * 38; });
   for (const c of claves) {
     const { m, el } = marcador(c), i = info[c];
+    if (!m._map) m.addTo(mapa);
     m.setLngLat([i.pos.lon, i.pos.lat]).setOffset([dx[c], 0]);
     el.style.background = i.col; el.style.color = tintaSobre(i.col); el.style.zIndex = c === clave ? 2 : 1;
     el.querySelector(".n").textContent = i.txt;
@@ -1750,6 +1861,7 @@ window.addEventListener("resize", () => {   // al girar el teléfono, la tarjeta
   anchoPrevio = innerWidth;
 });
 cambiarVista();
+cargarGrupos();
 setInterval(refrescar, REFRESCO_MS);
 setInterval(() => { if (vista !== "comparar") pintarEstado(vista); else pintarEstadoComp(); }, 15000);
 </script>
