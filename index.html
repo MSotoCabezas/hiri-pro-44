@@ -332,6 +332,11 @@
       <option value="360">6 horas</option>
       <option value="1440">24 horas</option>
     </select>
+    <h3>Valores</h3>
+    <select id="sel-corr-vivo">
+      <option value="">Crudos</option>
+      <option value="lin">Con corrección lineal</option>
+    </select>
     <h3>Sensores</h3>
     <div class="lista-sens" id="lista-sens"></div>
     <p class="hint">Toca un círculo del mapa o un sensor de la lista para ver su tarjeta y su gráfico.</p>
@@ -354,6 +359,12 @@
         <option value="media">media del minuto</option>
         <option value="mediana">mediana del minuto</option>
         <option value="corr">PM corregido (pm_corr)</option>
+      </select>
+    </label>
+    <label>Valores
+      <select id="sel-corr">
+        <option value="">crudos</option>
+        <option value="lin">con corrección lineal</option>
       </select>
     </label>
     <nav class="indice" id="indice">
@@ -387,7 +398,14 @@
       <dt>Desfase óptimo</dt><dd>Corrimiento de horas con el que el sensor mejor se correlaciona con SINCA; debería ser 0. Solo se avisa si
         el corrimiento mejora r en más de 0,05. Convención usada: <span id="conv-ref"></span>.</dd>
       <dt>Verde</dt><dd>El sensor que sale mejor en ese indicador.</dd>
+      <dt>SINCA</dt><dd>Solo horas validadas o preliminares; las horas no validadas no entran en la comparación.</dd>
     </dl></details>
+    <details class="como"><summary>¿Qué rectas usa la corrección lineal?</summary>
+      <p style="margin:0 0 6px">Del archivo Correccion_HIRIPRO.xlsx (segunda tanda, 20-08 al 19-10-2026). Temperatura y humedad: corregido = b0 + b1 · sensor,
+        con recta de día o de noche. PM2.5: corregido = (sensor − b0) / b1, con recta según la humedad cruda del sensor. En la comparación se corrige
+        cada promedio horario (igual que en el Excel); en el mapa en vivo, cada minuto.</p>
+      <div class="tabla-scroll" id="rectas-ref"></div>
+    </details>
     </div>
   </section>
 
@@ -532,13 +550,13 @@ const HOJAS = {
 };
 // Equipos. "pestana": nombre de la pestaña (null = la primera). "cols": nombre de cada dato en los títulos de la hoja.
 const EQUIPOS = {
-  hp44: { nombre: "HP44", color: "#257de0", pestana: null, tipo: "minuto",
+  hp44: { nombre: "HP44", serie: "HIRIPRO-44", color: "#257de0", pestana: null, tipo: "minuto",
     cols: { fecha_utc: "fecha_utc", pm1: "pm1_media", pm1_med: "pm1_mediana", pm25: "pm25_media",
       pm25_med: "pm25_mediana", pm10: "pm10_media", pm10_med: "pm10_mediana",
       pm1_corr: "pm1_corr", pm25_corr: "pm25_corr", pm10_corr: "pm10_corr",
       temp: "temp_sht31_media", temp_med: "temp_sht31_mediana", hum: "hum_sht31_media", hum_med: "hum_sht31_mediana",
       lat: "lat", lon: "lon", sats: "sats", csq: "csq", bat: "bat_v" } },
-  hp30: { nombre: "HP30", color: "#f47230", pestana: "HP30_ANTIGUO", tipo: "instantaneo",
+  hp30: { nombre: "HP30", serie: "HIRIPRO-30", color: "#f47230", pestana: "HP30_ANTIGUO", tipo: "instantaneo",
     cols: { fecha_utc: "fecha_utc", pm1: "pm1", pm25: "pm25", pm10: "pm10",
       temp: "temp_sht31", hum: "hum_sht31", lat: "lat", lon: "lon", sats: "sats", csq: "csq", bat: "bat_v" } },
 };
@@ -561,6 +579,35 @@ const REFERENCIAS = ["referencia/datos_261215_261219.csv"];
 // la mañana de SINCA y de ambos sensores coinciden (con "fin de la hora" los sensores aparecían 1 h atrasados).
 const REF_UTC_OFFSET_H = -4;
 const REF_HORA_ES_FIN = false;
+// Rectas de corrección lineal de Correccion_HIRIPRO.xlsx (segunda tanda, 20-08 al 19-10-2026; hoja "Rectas").
+// Temperatura y humedad (contra CITRA): corregido = b0 + b1 · sensor, con una recta de día y otra de noche
+//   ("día" = sol sobre el horizonte a esa hora en la ubicación de los equipos).
+// PM2.5 (contra SINCA): la recta es sensor = b0 + b1 · referencia, así que corregido = (sensor − b0) / b1,
+//   con una recta para HR < 85 % y otra para HR ≥ 85 %, según la humedad cruda del propio sensor.
+// [b0, b1] por equipo. HIRIPRO-33 no tiene recta de PM2.5 (su sensor de PM estaba defectuoso).
+const CORRECCIONES = {
+  "HIRIPRO-19": {"temp": {"dia": [2.859, 0.71], "noche": [1.099, 0.966]}, "hum": {"dia": [19.775, 0.743], "noche": [-6.02, 0.962]}, "pm25": {"hrBaja": [-2.719, 1.399], "hrAlta": [2.591, 1.484]}},
+  "HIRIPRO-22": {"temp": {"dia": [2.524, 0.733], "noche": [0.813, 0.99]}, "hum": {"dia": [43.995, 0.311], "noche": [37.336, 0.485]}, "pm25": {"hrBaja": [-3.65, 1.478], "hrAlta": [-0.48, 1.236]}},
+  "HIRIPRO-27": {"temp": {"dia": [2.293, 0.752], "noche": [0.791, 0.988]}, "hum": {"dia": [18.724, 0.752], "noche": [-7.274, 0.982]}, "pm25": {"hrBaja": [-2.95, 1.469], "hrAlta": [2.367, 1.311]}},
+  "HIRIPRO-28": {"temp": {"dia": [2.535, 0.748], "noche": [0.722, 0.987]}, "hum": {"dia": [18.424, 0.767], "noche": [-3.487, 0.958]}, "pm25": {"hrBaja": [-1.613, 1.37], "hrAlta": [3.477, 1.232]}},
+  "HIRIPRO-29": {"temp": {"dia": [1.843, 0.781], "noche": [0.928, 0.977]}, "hum": {"dia": [15.394, 0.79], "noche": [-9.285, 0.999]}, "pm25": {"hrBaja": [-2.73, 1.374], "hrAlta": [1.109, 1.442]}},
+  "HIRIPRO-30": {"temp": {"dia": [2.187, 0.764], "noche": [0.926, 0.983]}, "hum": {"dia": [18.694, 0.753], "noche": [-7.339, 0.98]}, "pm25": {"hrBaja": [-2.308, 1.431], "hrAlta": [2.864, 1.398]}},
+  "HIRIPRO-31": {"temp": {"dia": [2.205, 0.763], "noche": [0.877, 0.983]}, "hum": {"dia": [21.732, 0.685], "noche": [-7.793, 0.98]}, "pm25": {"hrBaja": [-2.275, 1.415], "hrAlta": [1.83, 1.352]}},
+  "HIRIPRO-32": {"temp": {"dia": [2.259, 0.766], "noche": [0.929, 0.985]}, "hum": {"dia": [20.429, 0.701], "noche": [-7.776, 0.985]}, "pm25": {"hrBaja": [-3.594, 1.266], "hrAlta": [0.176, 1.182]}},
+  "HIRIPRO-33": {"temp": {"dia": [1.414, 0.798], "noche": [0.715, 0.993]}, "hum": {"dia": [15.391, 0.82], "noche": [-7.301, 0.993]}},
+  "HIRIPRO-34": {"temp": {"dia": [0.715, 0.879], "noche": [0.997, 0.978]}, "hum": {"dia": [12.146, 0.848], "noche": [-5.189, 0.964]}, "pm25": {"hrBaja": [0.999, 1.419], "hrAlta": [7.051, 1.335]}},
+  "HIRIPRO-35": {"temp": {"dia": [0.708, 0.874], "noche": [0.971, 0.979]}, "hum": {"dia": [12.708, 0.834], "noche": [-6.822, 0.979]}, "pm25": {"hrBaja": [0.73, 1.37], "hrAlta": [6.189, 1.307]}},
+  "HIRIPRO-37": {"temp": {"dia": [2.032, 0.78], "noche": [0.862, 0.986]}, "hum": {"dia": [18.752, 0.751], "noche": [-7.234, 0.987]}, "pm25": {"hrBaja": [0.807, 1.311], "hrAlta": [5.942, 1.258]}},
+  "HIRIPRO-38": {"temp": {"dia": [0.518, 0.888], "noche": [0.923, 0.978]}, "hum": {"dia": [11.12, 0.865], "noche": [-7.69, 0.998]}, "pm25": {"hrBaja": [1.857, 1.479], "hrAlta": [8.909, 1.344]}},
+  "HIRIPRO-39": {"temp": {"dia": [0.605, 0.881], "noche": [0.853, 0.981]}, "hum": {"dia": [10.536, 0.86], "noche": [-8.423, 0.995]}, "pm25": {"hrBaja": [0.852, 1.312], "hrAlta": [6.479, 1.257]}},
+  "HIRIPRO-40": {"temp": {"dia": [0.72, 0.867], "noche": [0.833, 0.984]}, "hum": {"dia": [12.612, 0.841], "noche": [-7.697, 0.992]}, "pm25": {"hrBaja": [0.691, 1.317], "hrAlta": [6.301, 1.266]}},
+  "HIRIPRO-41": {"temp": {"dia": [0.65, 0.875], "noche": [0.812, 0.982]}, "hum": {"dia": [12.441, 0.846], "noche": [-6.621, 0.987]}, "pm25": {"hrBaja": [0.94, 1.321], "hrAlta": [6.649, 1.246]}},
+  "HIRIPRO-42": {"temp": {"dia": [0.211, 0.903], "noche": [0.868, 0.981]}, "hum": {"dia": [-18.82, 1.332], "noche": [-43.179, 1.548]}, "pm25": {"hrBaja": [-1.301, 1.18], "hrAlta": [3.88, 1.142]}},
+  "HIRIPRO-43": {"temp": {"dia": [0.504, 0.882], "noche": [0.852, 0.98]}, "hum": {"dia": [12.419, 0.841], "noche": [-7.734, 0.99]}, "pm25": {"hrBaja": [-2.404, 0.484], "hrAlta": [-6.013, 0.93]}},
+  "HIRIPRO-44": {"temp": {"dia": [0.859, 0.865], "noche": [0.849, 0.98]}, "hum": {"dia": [11.652, 0.858], "noche": [-8.193, 1.008]}, "pm25": {"hrBaja": [0.895, 1.175], "hrAlta": [6.551, 1.054]}},
+  "HIRIPRO-45": {"temp": {"dia": [0.62, 0.883], "noche": [0.749, 0.979]}, "hum": {"dia": [9.687, 0.884], "noche": [-5.604, 0.98]}, "pm25": {"hrBaja": [0.374, 1.212], "hrAlta": [6.483, 1.002]}}
+};
+const SOL = { lat: -35.4065, lon: -71.6334 };   // posición usada para separar día y noche
 const MIN_POR_HORA = 45;     // minutos con PM2.5 válido para que el promedio horario de un sensor cuente (75 %)
 // =========================================================
 
@@ -861,7 +908,8 @@ function tarjetaHTML(clave, todas, pos) {
   const p = off ? { v: null } : promedioReciente(clave, todas, "pm25", promMin);
   const a = aqi(p.v), col = colorAqi(a), tinta = tintaSobre(col), cat = a == null ? null : nombreAqi(a);
   const unidad = modo === "aqi" ? "US EPA PM2.5 (AQI)" : "PM2.5 (µg/m³)";
-  const lbl = promMin === 1 ? `Última lectura de ${unidad}` : `Promedio de ${NOMBRE_PROM[promMin]} de ${unidad}`;
+  const corr = todas.length && todas[0].corregida ? " corregido" : "";
+  const lbl = promMin === 1 ? `Última lectura de ${unidad}${corr}` : `Promedio de ${NOMBRE_PROM[promMin]} de ${unidad}${corr}`;
   const celdas = PROMEDIOS.map(([m, n]) => {
     const q = off ? { v: null, cob: 0 } : promedioReciente(clave, todas, "pm25", m), c = colorAqi(aqi(q.v));
     const tenue = q.v != null && m > 1 && q.cob < 0.75;
@@ -893,7 +941,8 @@ function pintarGrafico(clave, todas) {
   const sg = c => { const s = serieGrilla(d, c, fn, desde, ahora, bloque); return { x: s.x, y: usaAqi ? s.y.map(v => aqi(v, varVivo)) : s.y }; };
   const [nom, uni] = VARS_VIVO[varVivo];
   $("pg-titulo").textContent = usaAqi ? `US EPA ${nom} AQI` : `${nom} (${uni})`;
-  $("pg-sub").textContent = `${eq.nombre} · ${bloque === 1 ? "valor de cada minuto" : "promedio de " + NOMBRE_PROM[bloque]}`;
+  const corrTxt = todas.length && todas[0].corregida && ["pm25", "temp", "hum"].includes(varVivo) ? " · corregido" : "";
+  $("pg-sub").textContent = `${eq.nombre} · ${bloque === 1 ? "valor de cada minuto" : "promedio de " + NOMBRE_PROM[bloque]}${corrTxt}`;
   const dec = usaAqi ? 0 : 1, uTxt = usaAqi ? "" : " " + uni;
   const mk = c => ({ size: rangoH <= 24 ? 3 : 2, color: c });   // un dato aislado entre faltantes también se ve
   const med = eq.cols[varVivo + "_med"];
@@ -933,13 +982,29 @@ function pintarLeyenda() {
   $("ley-hora").textContent = fmtLargo.format(new Date()) + " · hora de Chile";
 }
 
+// Filas que muestra el mapa: crudas, o corregidas minuto a minuto (PM2.5, su mediana, temperatura y humedad).
+const cacheCorr = new WeakMap();
+function filasVivo(clave) {
+  const t = ordenadas(clave);
+  if (!conCorreccion() || !rectasDe(clave)) return t;
+  return t.map(r => {
+    let c = cacheCorr.get(r);
+    if (!c) {
+      c = { ...r, corregida: true };
+      for (const [campo, v] of [["pm25", "pm25"], ["pm25_med", "pm25"], ["temp", "temp"], ["hum", "hum"]])
+        if (r[campo] != null) c[campo] = corregir(clave, v, r[campo], r.hum, r.ms);
+      cacheCorr.set(r, c);
+    }
+    return c;
+  });
+}
 function pintarVivo() {
   if (vista === "comparar") return;
   const claves = Object.keys(EQUIPOS), clave = selVivo, info = {};
   mostrarAvisos("aviso", claves);
   pintarEstado(clave);
   for (const c of claves) {
-    const t = ordenadas(c), off = inactivo(t), p = off ? { v: null } : promedioReciente(c, t, "pm25", promMin);
+    const t = filasVivo(c), off = inactivo(t), p = off ? { v: null } : promedioReciente(c, t, "pm25", promMin);
     const col = p.v == null ? "#9e9e9e" : colorAqi(aqi(p.v));
     info[c] = { t, off, col, txt: p.v == null ? "" : valorTxt(p.v), est: estadoDe(t.at(-1)), pos: posicion(t) };
   }
@@ -1022,6 +1087,7 @@ function concordancia(x, y) {
 }
 
 // ---------------------- Referencia SINCA ----------------------
+let refNoValidadas = 0;          // horas SINCA que solo tenían dato "no validado" (excluidas)
 const referencia = new Map();   // inicio de la hora (ms UTC) -> { v, estado }
 let referenciaCargada = null, erroresRef = [];
 async function cargarReferencia() {
@@ -1035,13 +1101,18 @@ async function cargarReferencia() {
           const p = linea.split(";");
           if (!/^\d{6}$/.test((p[0] || "").trim()) || !/^\d{3,4}$/.test((p[1] || "").trim())) continue;
           const d = p[0].trim(), hm = p[1].trim().padStart(4, "0");
-          const estados = ["validado", "preliminar", "no validado"];
+          // Solo datos validados o preliminares; una hora que solo trae "no validados" queda fuera (sin dato).
+          const estados = ["validado", "preliminar"];
           let v = null, estado = null;
-          for (let i = 0; i < 3; i++) {
+          for (let i = 0; i < 2; i++) {
             const t = (p[2 + i] || "").trim().replace(",", ".");
             if (t !== "" && isFinite(+t)) { v = +t; estado = estados[i]; break; }
           }
-          if (v == null) continue;
+          if (v == null) {
+            const nv = (p[4] || "").trim().replace(",", ".");
+            if (nv !== "" && isFinite(+nv)) refNoValidadas++;
+            continue;
+          }
           let ms = Date.UTC(2000 + +d.slice(0, 2), +d.slice(2, 4) - 1, +d.slice(4, 6), +hm.slice(0, 2), +hm.slice(2, 4))
             - REF_UTC_OFFSET_H * 3600e3;
           if (REF_HORA_ES_FIN) ms -= 3600e3;
@@ -1052,6 +1123,50 @@ async function cargarReferencia() {
   })();
   return referenciaCargada;
 }
+// ---------------------- Corrección lineal ----------------------
+function elevacionSol(ms) {   // grados sobre el horizonte (fórmula solar aproximada, error < 0,5°)
+  const n = (ms - Date.UTC(2000, 0, 1, 12)) / 864e5, rad = Math.PI / 180;
+  const L = (280.46 + 0.9856474 * n) % 360 * rad, g = (357.528 + 0.9856003 * n) % 360 * rad;
+  const lam = L + 1.915 * rad * Math.sin(g) + 0.02 * rad * Math.sin(2 * g), eps = (23.439 - 4e-7 * n) * rad;
+  const dec = Math.asin(Math.sin(eps) * Math.sin(lam)), ra = Math.atan2(Math.cos(eps) * Math.sin(lam), Math.cos(lam));
+  const ha = ((18.697374558 + 24.06570982441908 * n) % 24 * 15 + SOL.lon) * rad - ra, la = SOL.lat * rad;
+  return Math.asin(Math.sin(la) * Math.sin(dec) + Math.cos(la) * Math.cos(dec) * Math.cos(ha)) / rad;
+}
+const esDia = ms => elevacionSol(ms) > -0.833;   // entre la salida y la puesta del sol
+const rectasDe = clave => CORRECCIONES[EQUIPOS[clave].serie] || null;
+// Valor corregido de "variable" (temp, hum, pm25) con la humedad cruda del sensor en ese momento. null si no se puede.
+function corregir(clave, variable, valor, humCruda, ms) {
+  const R = rectasDe(clave)?.[variable];
+  if (!R || valor == null) return null;
+  if (variable === "pm25") {
+    if (humCruda == null) return null;
+    const [b0, b1] = humCruda >= 85 ? R.hrAlta : R.hrBaja;
+    return Math.max(0, (valor - b0) / b1);
+  }
+  const [b0, b1] = esDia(ms) ? R.dia : R.noche;
+  const c = b0 + b1 * valor;
+  return variable === "hum" ? Math.min(100, Math.max(0, c)) : c;
+}
+const conCorreccion = () => $("sel-corr").value === "lin";
+// Promedio horario de un equipo; con corrección lineal se corrige el promedio horario (como en el Excel),
+// usando la humedad cruda promedio de esa hora y si esa hora es de día o de noche.
+function horariosEq(clave, filas, campo) {
+  const fn = EQUIPOS[clave].tipo === "instantaneo" ? claveMinuto30 : claveMinuto;
+  const base = campo.replace(/_(med|corr)$/, "");
+  if (!conCorreccion() || !rectasDe(clave)?.[base]) return horarios(filas, campo, fn);
+  const h = horarios(filas, campo, fn), hh = base === "hum" ? h : horarios(filas, "hum", fn), out = new Map();
+  for (const [t, v] of h) { const c = corregir(clave, base, v, hh.get(t), t); if (c != null) out.set(t, c); }
+  return out;
+}
+function textoRectas() {   // tabla de rectas usadas, para la ayuda
+  const fila = (clave, v, g, nombre) => { const r = rectasDe(clave)?.[v]?.[g]; return r ? `<td>${f(r[0], 3)}</td><td>${f(r[1], 3)}</td>` : "<td>—</td><td>—</td>"; };
+  const cab = `<tr><th>Variable · grupo</th>${["hp44", "hp30"].map(k => `<th>${EQUIPOS[k].nombre} b0</th><th>${EQUIPOS[k].nombre} b1</th>`).join("")}</tr>`;
+  const filas = [["temp", "dia", "Temperatura · día"], ["temp", "noche", "Temperatura · noche"], ["hum", "dia", "Humedad · día"],
+    ["hum", "noche", "Humedad · noche"], ["pm25", "hrBaja", "PM2.5 · HR < 85 %"], ["pm25", "hrAlta", "PM2.5 · HR ≥ 85 %"]]
+    .map(([v, g, n]) => `<tr><td>${n}</td>${fila("hp44", v, g)}${fila("hp30", v, g)}</tr>`).join("");
+  return `<table class="t">${cab}${filas}</table>`;
+}
+
 // Promedio horario de un sensor: hora UTC de inicio -> media de sus minutos válidos (si hay al menos MIN_POR_HORA).
 function horarios(filas, campo, claveFn) {
   const porHora = new Map();
@@ -1092,7 +1207,7 @@ let hayCorr = true, hayMed = true;   // se actualiza en cada refresco según los
 function campo44(v) {   // qué columna de HP44 se compara según el selector (si no hay datos, usa la media)
   const base = $("sel-base").value;
   if (base === "mediana" && hayMed) return v + "_med";
-  if (base === "corr" && VARS[v].pm && hayCorr) return v + "_corr";
+  if (base === "corr" && VARS[v].pm && hayCorr && !conCorreccion()) return v + "_corr";   // no corregir dos veces
   return v;
 }
 const claveMinuto = r => Math.round(r.ms / 60000);            // HP44: fila ya alineada al minuto
@@ -1151,7 +1266,7 @@ function calidad(filas, ini, fin, esInst) {
 // Concordancia HP30 vs HP44 en promedios horarios (las mismas reglas que con SINCA).
 function acuerdo(f44, f30, v) {
   const c44 = campo44(v);
-  const h44 = horarios(f44, c44, claveMinuto), h30 = horarios(f30, v, claveMinuto30);
+  const h44 = horariosEq("hp44", f44, c44), h30 = horariosEq("hp30", f30, v);
   const horas = [...h44.keys()].filter(h => h30.has(h)).sort((a, b) => a - b);
   const A = horas.map(h => h44.get(h)), B = horas.map(h => h30.get(h)), D = B.map((b, i) => b - A[i]);
   const reg = regresion(A, B);
@@ -1409,7 +1524,7 @@ function pintarReferencia() {
   $("conv-ref").textContent = `se asume UTC${REF_UTC_OFFSET_H >= 0 ? "+" : "−"}${Math.abs(REF_UTC_OFFSET_H)} y hora de ${REF_HORA_ES_FIN ? "fin" : "inicio"} del promedio`;
   const c44 = campo44("pm25");
   const base = { pm25: "media", pm25_med: "mediana", pm25_corr: "corregido" }[c44];
-  const h44 = horarios(ordenadas("hp44"), c44, claveMinuto), h30 = horarios(ordenadas("hp30"), "pm25", claveMinuto30);
+  const h44 = horariosEq("hp44", ordenadas("hp44"), c44), h30 = horariosEq("hp30", ordenadas("hp30"), "pm25");
   // horas comunes a los tres
   const horas = [...referencia.keys()].filter(h => h44.has(h) && h30.has(h)).sort((a, b) => a - b);
   const R = horas.map(h => referencia.get(h).v), A = horas.map(h => h44.get(h)), B = horas.map(h => h30.get(h));
@@ -1418,7 +1533,8 @@ function pintarReferencia() {
   const nRef = referencia.size, hs = [...referencia.keys()];
   const conteo = {}; for (const x of referencia.values()) conteo[x.estado] = (conteo[x.estado] || 0) + 1;
   const plural = { validado: "validados", preliminar: "preliminares", "no validado": "no validados" };
-  const estados = Object.entries(conteo).map(([k, n]) => `${f(n)} ${n > 1 ? plural[k] : k}`).join(", ");
+  const estados = Object.entries(conteo).map(([k, n]) => `${f(n)} ${n > 1 ? plural[k] : k}`).join(", ")
+    + (refNoValidadas ? ` (${f(refNoValidadas)} ${refNoValidadas > 1 ? "horas no validadas quedan fuera" : "hora no validada queda fuera"})` : "");
   $("periodo-ref").textContent = `${fmtHora.format(new Date(Math.min(...hs)))} → ${fmtHora.format(new Date(Math.max(...hs) + 3600e3))}, ${f(nRef)} horas`;
 
   // veredicto
@@ -1441,7 +1557,8 @@ function pintarReferencia() {
     const malDesfase = ["hp44", "hp30"].filter(k => lag[k] && lag[k].claro);
     if (malDesfase.length) ver += `<br><span class="med">Aviso:</span> ${malDesfase.map(k => `${N(k)} correlaciona claramente mejor con SINCA corrido ${lag[k].lag > 0 ? "+" : ""}${lag[k].lag} h (r ${f(lag[k].r, 2)} vs ${f(lag[k].r0, 2)})`).join("; ")}. Si ambos coinciden, revisar la hora de la referencia.`;
   }
-  $("veredicto-ref").innerHTML = ver + `<div class="nota">HP44 usa su ${base} de cada minuto (selector de arriba). Horas SINCA: ${estados}.</div>`;
+  $("veredicto-ref").innerHTML = ver + `<div class="nota">HP44 usa su ${base} de cada minuto${conCorreccion() ? "; ambos sensores con su corrección lineal (Correccion_HIRIPRO.xlsx)" : ", sin corregir"}. Horas SINCA: ${estados}.</div>`;
+  $("rectas-ref").innerHTML = textoRectas();
 
   // tabla
   const s = x => conSigno(x, 1);
@@ -1583,6 +1700,7 @@ $("sel-var").addEventListener("click", e => {
   varComp = b.dataset.v; refrescar();
 });
 $("sel-base").addEventListener("change", refrescar);
+$("sel-corr").addEventListener("change", e => { $("sel-corr-vivo").value = e.target.value; refrescar(); });
 $("indice").addEventListener("click", e => { const b = e.target.closest("button[data-ir]"); if (b) $(b.dataset.ir).scrollIntoView({ behavior: "smooth", block: "start" }); });
 $("var-vivo").addEventListener("click", e => {
   const b = e.target.closest("button"); if (!b) return;
@@ -1591,6 +1709,7 @@ $("var-vivo").addEventListener("click", e => {
 });
 $("sel-modo").addEventListener("change", e => { modo = e.target.value; pintarVivo(); });
 $("sel-prom").addEventListener("change", e => { promMin = +e.target.value; pintarVivo(); });
+$("sel-corr-vivo").addEventListener("change", e => { $("sel-corr").value = e.target.value; pintarVivo(); });
 $("lista-sens").addEventListener("click", e => { const b = e.target.closest("button[data-c]"); if (b) seleccionar(b.dataset.c); });
 $("pg-cerrar").addEventListener("click", () => $("panel-graf").classList.add("oculto"));
 document.addEventListener("click", e => { if (e.target.closest("[data-cerrar]")) { popupCerrado = true; popup.remove(); } });
