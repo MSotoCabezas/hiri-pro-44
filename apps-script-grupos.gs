@@ -1,8 +1,7 @@
-// HIRI PRO · Grupos de sensores y reporte diario por WhatsApp (CallMeBot)
+// HIRI PRO · Grupos de sensores y reporte diario por correo
 // Planilla propia con tres pestañas, que crea configurar():
-//   GRUPOS: grupo | equipos (hp44,hp29,...) | whatsapp | apikey | activo (SI/NO)
-//           whatsapp y apikey los escribe solo el dueño en la planilla; la página nunca los ve.
-//           Varios destinatarios: números y claves separados por coma, en el mismo orden.
+//   GRUPOS: grupo | equipos (hp44,hp29,...) | correo | activo (SI/NO)
+//           correo: uno o varios, separados por coma. Lo escribe solo el dueño en la planilla; la página nunca lo ve.
 //   CONFIG: clave_edicion (para crear o editar grupos desde la página)
 //   HOJAS:  mes (AAAA-MM) | id de la planilla de datos de ese mes
 // Reporte: todos los días entre 12:15 y 12:45 (hora de Chile) resume de 12:00 de ayer a 12:00 de hoy.
@@ -32,7 +31,17 @@ function configurar() {
     }
     return h;
   };
-  hoja("GRUPOS", ["grupo", "equipos", "whatsapp", "apikey", "activo"], [["terreno", "hp44,hp29", "", "", "SI"]]);
+  const yo = Session.getEffectiveUser().getEmail();
+  const g = hoja("GRUPOS", ["grupo", "equipos", "correo", "activo"], [["terreno", "hp44,hp29", yo, "SI"]]);
+  // Migración desde la versión con WhatsApp (grupo | equipos | whatsapp | apikey | activo)
+  const cab = g.getRange(1, 1, 1, Math.max(5, g.getLastColumn())).getValues()[0];
+  if (cab[2] === "whatsapp") {
+    const n = g.getLastRow() - 1;
+    const filas = n > 0 ? g.getRange(2, 1, n, 5).getValues().map(r => [r[0], r[1], yo, r[4] || "SI"]) : [];
+    g.getRange(1, 1, n + 1, 5).clearContent();
+    g.getRange(1, 1, 1, 4).setValues([["grupo", "equipos", "correo", "activo"]]).setFontWeight("bold");
+    if (filas.length) g.getRange(2, 1, filas.length, 4).setValues(filas);
+  }
   hoja("CONFIG", ["clave", "valor"], [["clave_edicion", ""]]);
   hoja("HOJAS", ["mes", "id"], [["'2026-12", "1UkMZR-fa1tvm1yXvDQWCZFLMsyE575j6MraSK2qdVmA"]]);
   const vacia = ss.getSheetByName("Hoja 1") || ss.getSheetByName("Sheet1");
@@ -69,7 +78,7 @@ function doPost(e) {
     const otro = buscar(nombre);
     if (otro > 0 && otro !== i) return json({ ok: false, error: "Ya existe un grupo con ese nombre." });
     if (i > 0) h.getRange(i + 1, 1, 1, 2).setValues([[nombre, equipos.join(",")]]);
-    else h.appendRow([nombre, equipos.join(","), "", "", "SI"]);
+    else h.appendRow([nombre, equipos.join(","), Session.getEffectiveUser().getEmail(), "SI"]);   // por defecto, al dueño
     return json({ ok: true });
   } finally { lock.releaseLock(); }
 }
@@ -81,9 +90,8 @@ function leerGrupos() {
   return h.getDataRange().getDisplayValues().slice(1).filter(r => r[0].trim()).map(r => ({
     grupo: r[0].trim(),
     equipos: r[1].split(",").map(s => s.trim().toLowerCase()).filter(c => EQUIPOS[c]),
-    whatsapp: r[2].split(",").map(s => s.replace(/[^\d+]/g, "")).filter(Boolean),
-    apikey: r[3].split(",").map(s => s.trim()).filter(Boolean),
-    activo: r[4].trim().toUpperCase() !== "NO",
+    correos: (r[2] || "").split(",").map(s => s.trim()).filter(s => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(s)),
+    activo: (r[3] || "").trim().toUpperCase() !== "NO",
   }));
 }
 function config(nombre) {
@@ -103,32 +111,44 @@ function probarReporte() {
   enviarReportes(ini, fin);
 }
 function enviarReportes(ini, fin) {
-  const grupos = leerGrupos().filter(g => g.activo && g.equipos.length && g.whatsapp.length);
-  const cache = {};
+  const grupos = leerGrupos().filter(g => g.activo && g.equipos.length && g.correos.length);
+  const cache = {}, f = d => Utilities.formatDate(d, TZ, "dd/MM HH:mm");
   for (const g of grupos) {
-    const lineas = g.equipos.map(c => {
-      const s = cache[c] || (cache[c] = resumen(c, ini, fin));
+    const filas = g.equipos.map(c => ({ c, s: cache[c] || (cache[c] = resumen(c, ini, fin)) }));
+    const color = p => p >= 90 ? "#12a150" : p >= 75 ? "#e08a00" : "#e5484d";
+    const td = 'style="padding:6px 10px;border-bottom:1px solid #e5e7eb;text-align:right"';
+    const tabla = filas.map(({ c, s }) => {
       const pct = Math.round(100 * s.minutos / 1440);
-      return `${EQUIPOS[c].nombre}: ${s.minutos}/1440 datos (${pct} %)\n` +
-        `  PM2.5 ${num(s.pm25, 1)} µg/m³ · T ${num(s.temp, 1)} °C · HR ${num(s.hum, 0)} %` + (s.error ? `\n  (${s.error})` : "");
-    });
-    const f = d => Utilities.formatDate(d, TZ, "dd/MM HH:mm");
-    const texto = `HIRI PRO · grupo ${g.grupo}\nPromedios del ${f(ini)} al ${f(fin)} (hora de Chile)\n\n${lineas.join("\n")}`;
-    g.whatsapp.forEach((tel, k) => enviarWhatsApp(g.grupo, tel, g.apikey[k] || g.apikey[0], texto));
+      return `<tr><td style="padding:6px 10px;border-bottom:1px solid #e5e7eb">${EQUIPOS[c].nombre}</td>
+        <td ${td}>${s.minutos}/1440</td><td ${td}><span style="color:${color(pct)}">${pct} %</span></td>
+        <td ${td}>${num(s.pm25, 1)}</td><td ${td}>${num(s.temp, 1)}</td><td ${td}>${num(s.hum, 0)}</td></tr>` +
+        (s.error ? `<tr><td colspan="6" style="padding:4px 10px;color:#e5484d;font-size:12px">${EQUIPOS[c].nombre}: ${s.error}</td></tr>` : "");
+    }).join("");
+    const th = 'style="padding:6px 10px;text-align:right;color:#555;font-weight:normal;border-bottom:2px solid #17706b"';
+    const html = `<div style="font-family:Helvetica,Arial,sans-serif;color:#1f2937;max-width:640px">
+      <h2 style="color:#17706b;font-weight:600;margin:0 0 4px">HIRI PRO · grupo ${g.grupo}</h2>
+      <p style="margin:0 0 14px;color:#555">Promedios del ${f(ini)} al ${f(fin)} (hora de Chile)</p>
+      <table style="border-collapse:collapse;font-size:14px;width:100%">
+        <tr><th style="padding:6px 10px;text-align:left;color:#555;font-weight:normal;border-bottom:2px solid #17706b">Sensor</th>
+          <th ${th}>Minutos con dato</th><th ${th}>%</th><th ${th}>PM2.5 (µg/m³)</th><th ${th}>Temp. (°C)</th><th ${th}>HR (%)</th></tr>
+        ${tabla}
+      </table>
+      <p style="margin:14px 0 0;font-size:12px;color:#777">Valores crudos de cada minuto. Se esperan 1440 minutos en 24 h.
+        <a href="https://msotocabezas.github.io/hiri-pro-44/" style="color:#17706b">Ver el mapa en vivo</a></p></div>`;
+    const texto = `HIRI PRO · grupo ${g.grupo}\nPromedios del ${f(ini)} al ${f(fin)} (hora de Chile)\n\n` + filas.map(({ c, s }) =>
+      `${EQUIPOS[c].nombre}: ${s.minutos}/1440 datos (${Math.round(100 * s.minutos / 1440)} %) · PM2.5 ${num(s.pm25, 1)} µg/m³ · T ${num(s.temp, 1)} °C · HR ${num(s.hum, 0)} %`).join("\n");
+    const asunto = `HIRI PRO · ${g.grupo} · ${Utilities.formatDate(fin, TZ, "dd/MM")}`;
+    let estado = "enviado";
+    try { MailApp.sendEmail({ to: g.correos.join(","), subject: asunto, body: texto, htmlBody: html, name: "HIRI PRO" }); }
+    catch (e) { estado = "error: " + e.message; }
+    registrar(g.grupo, g.correos.length + " correo(s)", estado);
   }
 }
-function enviarWhatsApp(grupo, tel, apikey, texto) {
-  let estado;
-  try {
-    const url = "https://api.callmebot.com/whatsapp.php?phone=" + encodeURIComponent(tel) +
-      "&text=" + encodeURIComponent(texto) + "&apikey=" + encodeURIComponent(apikey || "");
-    const r = UrlFetchApp.fetch(url, { muteHttpExceptions: true });
-    estado = r.getResponseCode() + " " + r.getContentText().replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim().slice(0, 120);
-  } catch (e) { estado = "error: " + e.message; }
+function registrar(grupo, destino, estado) {
   const ss = libro();
   const h = ss.getSheetByName("REGISTRO") || ss.insertSheet("REGISTRO");
-  if (h.getLastRow() === 0) h.appendRow(["fecha", "grupo", "destino", "respuesta"]);
-  h.appendRow([Utilities.formatDate(new Date(), TZ, "yyyy-MM-dd HH:mm"), grupo, "…" + tel.slice(-4), estado]);
+  if (h.getLastRow() === 0) h.appendRow(["fecha", "grupo", "destino", "resultado"]);
+  h.appendRow([Utilities.formatDate(new Date(), TZ, "yyyy-MM-dd HH:mm"), grupo, destino, estado]);
 }
 function mediodiaDeHoy(ahora) {
   const dia = Utilities.formatDate(ahora, TZ, "yyyy-MM-dd"), off = Utilities.formatDate(ahora, TZ, "XXX");
@@ -174,4 +194,15 @@ function hojasEntre(ini, fin) {
   if (h) h.getDataRange().getDisplayValues().slice(1).forEach(r => { if (r[0].trim() && r[1].trim()) mapa[r[0].trim()] = r[1].trim(); });
   const meses = [...new Set([ini, fin].map(d => Utilities.formatDate(d, TZ, "yyyy-MM")))];
   return [...new Set(meses.map(m => mapa[m]).filter(Boolean))];
+}
+
+// Revisión sin enviar: muestra en el registro el resumen de cada equipo (últimas 24 h hasta la última hora en punto).
+function verResumen() {
+  const fin = new Date(Math.floor(Date.now() / 3600e3) * 3600e3), ini = new Date(fin.getTime() - 864e5);
+  Logger.log(ini.toISOString() + ' -> ' + fin.toISOString());
+  for (const c of Object.keys(EQUIPOS)) Logger.log(c + ' ' + JSON.stringify(resumen(c, ini, fin)));
+}
+// Revisión: cuántos correos tiene cada grupo.
+function verDestinos() {
+  for (const g of leerGrupos()) Logger.log(g.grupo + ': ' + g.correos.length + ' correo(s), activo=' + g.activo + ', equipos=' + g.equipos.join(','));
 }
