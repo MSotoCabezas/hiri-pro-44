@@ -548,24 +548,27 @@
 const HOJAS = {
   "2026-12": "1UkMZR-fa1tvm1yXvDQWCZFLMsyE575j6MraSK2qdVmA",
 };
-// Equipos. "pestana": nombre de la pestaña (null = la primera). "cols": nombre de cada dato en los títulos de la hoja.
+// Equipos. "envioMin": cada cuántos minutos envía (HP44 y HP29 mandan un bloque con los datos de cada minuto cada 15 min).
+// "pestana": nombre de la pestaña (null = la primera). "cols": nombre de cada dato en los títulos de la hoja.
 const EQUIPOS = {
-  hp44: { nombre: "HP44", serie: "HIRIPRO-44", color: "#257de0", pestana: null, tipo: "minuto",
+  hp44: { nombre: "HP44", serie: "HIRIPRO-44", color: "#257de0", pestana: null, tipo: "minuto", envioMin: 15,
     cols: { fecha_utc: "fecha_utc", pm1: "pm1_media", pm1_med: "pm1_mediana", pm25: "pm25_media",
       pm25_med: "pm25_mediana", pm10: "pm10_media", pm10_med: "pm10_mediana",
       pm1_corr: "pm1_corr", pm25_corr: "pm25_corr", pm10_corr: "pm10_corr",
       temp: "temp_sht31_media", temp_med: "temp_sht31_mediana", hum: "hum_sht31_media", hum_med: "hum_sht31_mediana",
       lat: "lat", lon: "lon", sats: "sats", csq: "csq", bat: "bat_v" } },
-  hp30: { nombre: "HP30", serie: "HIRIPRO-30", color: "#f47230", pestana: "HP30_ANTIGUO", tipo: "instantaneo",
+  hp30: { nombre: "HP30", serie: "HIRIPRO-30", color: "#f47230", pestana: "HP30_ANTIGUO", tipo: "instantaneo", envioMin: 1,
     cols: { fecha_utc: "fecha_utc", pm1: "pm1", pm25: "pm25", pm10: "pm10",
       temp: "temp_sht31", hum: "hum_sht31", lat: "lat", lon: "lon", sats: "sats", csq: "csq", bat: "bat_v" } },
   // HP29: firmware nuevo (0.7.0), mismo formato que HP44, en la pestaña "HP29" (la crea el Apps Script v15).
-  hp29: { nombre: "HP29", serie: "HIRIPRO-29", color: "#8e44ad", pestana: "HP29", tipo: "minuto", cols: null },
+  hp29: { nombre: "HP29", serie: "HIRIPRO-29", color: "#8e44ad", pestana: "HP29", tipo: "minuto", envioMin: 15, cols: null },
 };
 EQUIPOS.hp29.cols = EQUIPOS.hp44.cols;
 const OBLIGATORIAS = ["fecha_utc", "pm25"];
 const REFRESCO_MS = 60 * 1000;
-const MIN_ACTIVO = 3;        // minutos sin dato para pasar a "Atrasado"
+// "Atrasado" = el último dato tiene más minutos que su intervalo de envío + un margen por lo que tarda en llegar a la hoja:
+// envío cada minuto → más de 3 min; envío cada 15 min → más de 22 min.
+const umbralAtraso = clave => { const e = EQUIPOS[clave].envioMin || 1; return e === 1 ? 3 : e + 7; };
 const HORAS_INACTIVO = 2;    // horas sin dato para pasar a "Inactivo"
 const HUECO_MIN = 3;         // más de 3 min seguidos sin dato = "hueco" en la tabla de completitud (los gráficos cortan en cualquier minuto faltante)
 // Inicio de la comparación (HP30 empezó a copiar a la hoja el 14-12-2026 23:38 hora de Chile = 02:38 UTC).
@@ -760,17 +763,17 @@ const nombrePM = c => NOMBRES_PM.find(([, hi]) => c <= hi);
 const posValida = r => r && r.lat != null && r.lon != null && !(r.lat === 0 && r.lon === 0)
   && Math.abs(r.lat) <= 90 && Math.abs(r.lon) <= 180;
 
-function estadoDe(ultima) {
+function estadoDe(ultima, clave) {
   if (!ultima) return { color: "#9aa0a6", texto: "Sin datos" };
   const min = (Date.now() - ultima.ms) / 60000;
   let color = "#2ca25f", t = "En línea";
   if (min > HORAS_INACTIVO * 60) { color = "#d73027"; t = "Inactivo"; }
-  else if (min > MIN_ACTIVO) { color = "#e6a100"; t = "Atrasado"; }
+  else if (min > umbralAtraso(clave)) { color = "#e6a100"; t = "Atrasado"; }
   const hace = min < 1 ? "hace <1 min" : min < 120 ? `hace ${Math.round(min)} min` : `hace ${f(min / 60, 1)} h`;
   return { color, texto: `${t} · ${hace}` };
 }
 function pintarEstado(clave) {
-  const t = ordenadas(clave), u = t[t.length - 1], e = estadoDe(u);
+  const t = ordenadas(clave), u = t[t.length - 1], e = estadoDe(u, clave);
   const pill = $("estado");
   pill.querySelector(".dot").style.background = e.color;
   pill.querySelector("span:last-child").textContent = `${EQUIPOS[clave].nombre}: ${e.texto}`;
@@ -852,7 +855,11 @@ function promedioReciente(clave, todas, campo, minutos) {
     }
     return { v: null, cob: 0 };
   }
-  const fn = fnMin(clave), k1 = Math.floor(ahora / 60000) + 1, k0 = k1 - minutos, porMin = new Map();
+  // Equipos que envían por bloques (cada 15 min): mientras estén al día, la ventana termina en el último minuto recibido,
+  // para que "10 minutos" no quede vacío entre un envío y el siguiente. Si están atrasados, termina ahora.
+  const fn = fnMin(clave), u = todas.at(-1);
+  const alDia = u && (EQUIPOS[clave].envioMin || 1) > 1 && (ahora - u.ms) / 60000 <= umbralAtraso(clave);
+  const k1 = alDia ? fn(u) : Math.floor(ahora / 60000) + 1, k0 = k1 - minutos, porMin = new Map();
   for (let i = todas.length - 1; i >= 0; i--) {
     const r = todas[i], k = fn(r);
     if (k <= k0) break;
@@ -904,7 +911,7 @@ function seleccionar(clave) {
 }
 
 function tarjetaHTML(clave, todas, pos) {
-  const eq = EQUIPOS[clave], est = estadoDe(todas.at(-1)), off = inactivo(todas);
+  const eq = EQUIPOS[clave], est = estadoDe(todas.at(-1), clave), off = inactivo(todas);
   const v = varVivo, [nomV, uniV] = VARS_VIVO[v];
   const p = off ? { v: null } : promedioReciente(clave, todas, v, promMin);
   const col = colorDe(p.v), tinta = tintaSobre(col), cat = v === "pm25" && p.v != null ? nombrePM(p.v) : null;
@@ -928,7 +935,7 @@ function tarjetaHTML(clave, todas, pos) {
     <div class="fila1"><span class="fecha">${fecha}</span><button class="cerrar" data-cerrar title="Cerrar">×</button></div>
     <div class="top"><div class="lbl">${lbl}${promMin === 1 ? "" : " es ahora"}</div><div class="num">${valorTxt(p.v)}</div></div>
     <div class="txt">${txt}</div>
-    <div class="sens">Sensor: ${esc(eq.nombre)} <span>· ${est.texto}</span></div>
+    <div class="sens">Sensor: ${esc(eq.nombre)} <span>· ${est.texto}${(eq.envioMin || 1) > 1 ? ` · envía cada ${eq.envioMin} min` : ""}</span></div>
     <table><tr>${celdas.map(c => `<td>${c[0]}</td>`).join("")}</tr><tr>${celdas.map(c => c[1]).join("")}</tr></table>
     <div class="extra">Último minuto: PM2.5 ${f(u.pm25, 1)} µg/m³ · ${f(u.temp, 1)} °C · ${f(u.hum, 0)} % HR</div>
     <div class="extra">Señal ${f(u.csq)} CSQ · batería ${bat} · ${pos.nota}${eq.tipo === "instantaneo" ? " · lectura instantánea (firmware antiguo)" : ""}</div>
@@ -1009,7 +1016,7 @@ function pintarVivo() {
   for (const c of claves) {
     const t = filasVivo(c), off = inactivo(t), p = off ? { v: null } : promedioReciente(c, t, varVivo, promMin);
     const col = colorDe(p.v);
-    info[c] = { t, off, col, txt: p.v == null ? "" : valorTxt(p.v), est: estadoDe(t.at(-1)), pos: posicion(t) };
+    info[c] = { t, off, col, txt: p.v == null ? "" : valorTxt(p.v), est: estadoDe(t.at(-1), c), pos: posicion(t) };
   }
   // Equipos a menos de 60 m (por ejemplo, juntos en la misma estación): se separan unos píxeles para que no se tapen.
   const dx = Object.fromEntries(claves.map(c => [c, 0])), grupos = [];
@@ -1342,7 +1349,7 @@ async function refrescarComp() {
 }
 
 function pintarEstadoComp() {   // estado de cada equipo en la cabecera
-  const e44 = estadoDe(ordenadas("hp44").at(-1)), e30 = estadoDe(ordenadas("hp30").at(-1));
+  const e44 = estadoDe(ordenadas("hp44").at(-1), "hp44"), e30 = estadoDe(ordenadas("hp30").at(-1), "hp30");
   $("estado").querySelector(".dot").style.background = e44.color === e30.color ? e44.color : "#e6a100";
   $("estado").querySelector("span:last-child").textContent = `HP44: ${e44.texto} · HP30: ${e30.texto}`;
   $("ultima").textContent = "";

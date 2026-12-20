@@ -53,6 +53,9 @@ calidad de datos (completitud, huecos, ceros, intervalo de envío) se calcula po
 El mapa en vivo muestra:
 - Cada sensor como un círculo con su valor, coloreado con la escala del índice de calidad del aire de la US EPA
   (puntos de corte de PM2.5 de 2024: 9 / 35,4 / 55,4 / 125,4 / 225,4 µg/m³). Gris = sin datos hace más de 2 h.
+- Estado según el intervalo de envío de cada equipo (`envioMin` en `EQUIPOS`): HP44 y HP29 mandan un bloque cada 15 min
+  y pasan a «Atrasado» con más de 22 min sin dato nuevo; HP30 envía cada minuto y pasa a «Atrasado» con más de 3 min.
+  En los equipos por bloques, los promedios recientes terminan en el último minuto recibido mientras estén al día.
 - Encuadre automático: al abrir o recargar, y cada vez que cambia qué sensores están activos (con dato en las
   últimas 2 h), el mapa ajusta el zoom para mostrarlos a todos.
 - Selector de indicador (PM2.5 en µg/m³, temperatura o humedad relativa; colorea el mapa, la tarjeta y el gráfico) y de promedio (último minuto, 10 min, 30 min, 1 h, 6 h, 24 h).
