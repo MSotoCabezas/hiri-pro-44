@@ -53,7 +53,7 @@ calidad de datos (completitud, huecos, ceros, intervalo de envío) se calcula po
 El mapa en vivo muestra:
 - Cada sensor como un círculo con su valor, coloreado con la escala del índice de calidad del aire de la US EPA
   (puntos de corte de PM2.5 de 2024: 9 / 35,4 / 55,4 / 125,4 / 225,4 µg/m³). Gris = sin datos hace más de 2 h.
-- Selector de indicador (US EPA PM2.5 AQI o µg/m³) y de promedio (último minuto, 10 min, 30 min, 1 h, 6 h, 24 h).
+- Selector de indicador (PM2.5 en µg/m³, temperatura o humedad relativa; colorea el mapa, la tarjeta y el gráfico) y de promedio (último minuto, 10 min, 30 min, 1 h, 6 h, 24 h).
 - Tarjeta del sensor elegido, del color de su calidad del aire: valor actual, categoría y su significado, fila de
   promedios (ahora, 10 min, 30 min, 1 h, 6 h, 1 día, semana; atenuado si tiene menos del 75 % de los minutos con dato),
   PM1, PM10, temperatura, humedad, señal, batería y GPS.

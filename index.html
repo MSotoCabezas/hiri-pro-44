@@ -302,12 +302,12 @@
 
   <section class="flot" id="panel-graf">
     <div class="pg-cab">
-      <div class="pg-tit"><span id="pg-titulo">US EPA PM2.5 AQI</span><span id="pg-sub">Cargando…</span></div>
+      <div class="pg-tit"><span id="pg-titulo">PM2.5 (µg/m³)</span><span id="pg-sub">Cargando…</span></div>
       <button class="cerrar" id="pg-cerrar" title="Cerrar el gráfico (se vuelve a abrir al elegir un sensor)">×</button>
     </div>
     <div class="pg-ctrl">
       <div class="seg" id="var-vivo">
-        <button data-v="pm25" class="on">PM2.5</button><button data-v="pm10">PM10</button><button data-v="pm1">PM1</button><button data-v="temp">Temp.</button><button data-v="hum">Humedad</button>
+        <button data-v="pm25" class="on">PM2.5</button><button data-v="temp">Temperatura</button><button data-v="hum">Humedad</button>
       </div>
       <div class="seg" id="rangos">
         <button data-h="3">3 h</button><button data-h="24" class="on">24 h</button><button data-h="72">3 días</button><button data-h="168">7 días</button>
@@ -320,8 +320,9 @@
   <section class="flot" id="panel-der">
     <h3>Indicador</h3>
     <select id="sel-modo">
-      <option value="aqi">US EPA PM2.5 AQI</option>
-      <option value="ug">PM2.5 en µg/m³</option>
+      <option value="pm25">PM2.5 (µg/m³)</option>
+      <option value="temp">Temperatura (°C)</option>
+      <option value="hum">Humedad relativa (%)</option>
     </select>
     <h3>Promedio</h3>
     <select id="sel-prom">
@@ -466,8 +467,6 @@
   <section class="card ancho">
     <div class="rangos" id="sel-var">
       <button data-v="pm25" class="on">PM2.5</button>
-      <button data-v="pm10">PM10</button>
-      <button data-v="pm1">PM1</button>
       <button data-v="temp">Temp.</button>
       <button data-v="hum">Humedad</button>
     </div>
@@ -723,44 +722,41 @@ function mostrarAvisos(idAviso, claves) {
 }
 
 // ---------------------- Vista en vivo ----------------------
-// Índice de calidad del aire de la US EPA (puntos de corte de PM2.5 revisados en 2024) y su escala de colores.
-const AQI_TABLAS = {
-  pm25: { dec: 1, t: [[0, 9, 0, 50], [9.1, 35.4, 51, 100], [35.5, 55.4, 101, 150], [55.5, 125.4, 151, 200], [125.5, 225.4, 201, 300], [225.5, 325.4, 301, 500]] },
-  pm10: { dec: 0, t: [[0, 54, 0, 50], [55, 154, 51, 100], [155, 254, 101, 150], [255, 354, 151, 200], [355, 424, 201, 300], [425, 604, 301, 500]] },
-};
-function aqi(c, campo = "pm25") {
-  const T = AQI_TABLAS[campo];
-  if (c == null || !T) return null;
-  const p = 10 ** T.dec, x = Math.floor(Math.max(0, c) * p) / p;   // la EPA trunca la concentración
-  for (const [cl, ch, il, ih] of T.t) if (x <= ch) return Math.round((ih - il) / (ch - cl) * (Math.max(x, cl) - cl) + il);
-  return 500;
-}
+// Escalas de color de los indicadores. PM2.5: categorías por concentración (µg/m³, cortes de la US EPA de 2024).
 const COLORES_CAT = ["#00e400", "#ffff00", "#ff7e00", "#ff0000", "#8f3f97", "#7e0023"];
-const CORTES = { aqi: [0, 50, 100, 150, 200, 300, Infinity],
-  pm25: [0, 9, 35.4, 55.4, 125.4, 225.4, Infinity], pm10: [0, 54, 154, 254, 354, 424, Infinity] };
-const ANCLAS_AQI = [[0, "#00e400"], [50, "#ffff00"], [100, "#ff7e00"], [150, "#ff0000"], [200, "#8f3f97"], [300, "#7e0023"], [500, "#7e0023"]];
-const NOMBRES_AQI = [
-  [0, 50, "Buena", "la calidad del aire es satisfactoria y la contaminación representa poco o ningún riesgo."],
-  [51, 100, "Moderada", "calidad aceptable; las personas inusualmente sensibles podrían notar efectos con 24 horas de exposición."],
-  [101, 150, "Dañina para grupos sensibles", "niños, adultos mayores y personas con enfermedades respiratorias o cardíacas deberían reducir el esfuerzo prolongado al aire libre."],
-  [151, 200, "Dañina", "toda la población puede empezar a sentir efectos; los grupos sensibles, efectos más serios."],
-  [201, 300, "Muy dañina", "alerta sanitaria: aumenta el riesgo de efectos para toda la población."],
-  [301, Infinity, "Peligrosa", "emergencia sanitaria: es probable que toda la población se vea afectada."],
+const CORTES = { pm25: [0, 9, 35.4, 55.4, 125.4, 225.4, Infinity] };
+const ESCALAS = {
+  pm25: { tit: "PM2.5 µg/m³", et: ["0", "9", "35", "55", "125", "225"],
+    anclas: [[0, "#00e400"], [9, "#ffff00"], [35.4, "#ff7e00"], [55.4, "#ff0000"], [125.4, "#8f3f97"], [225.4, "#7e0023"]] },
+  temp: { tit: "Temperatura °C", et: ["0", "10", "18", "24", "30", "36"],
+    anclas: [[0, "#2b59c3"], [10, "#3fa7d6"], [18, "#59c98b"], [24, "#f4d03f"], [30, "#f08a24"], [36, "#d62f2f"]] },
+  hum: { tit: "Humedad relativa %", et: ["0", "30", "50", "70", "85", "100"],
+    anclas: [[0, "#e9c46a"], [30, "#f4e3a1"], [50, "#bde3dc"], [70, "#5fb3d4"], [85, "#2f7fc1"], [100, "#1f4e99"]] },
+};
+const NOMBRES_PM = [
+  [0, 9, "Buena", "la calidad del aire es satisfactoria y la contaminación representa poco o ningún riesgo."],
+  [9, 35.4, "Moderada", "calidad aceptable; las personas inusualmente sensibles podrían notar efectos con 24 horas de exposición."],
+  [35.4, 55.4, "Dañina para grupos sensibles", "niños, adultos mayores y personas con enfermedades respiratorias o cardíacas deberían reducir el esfuerzo prolongado al aire libre."],
+  [55.4, 125.4, "Dañina", "toda la población puede empezar a sentir efectos; los grupos sensibles, efectos más serios."],
+  [125.4, 225.4, "Muy dañina", "aumenta el riesgo de efectos para toda la población."],
+  [225.4, Infinity, "Peligrosa", "es probable que toda la población se vea afectada."],
 ];
 const hex2rgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
-function colorAqi(a) {   // degradado continuo entre los colores de cada categoría
-  if (a == null) return "#9e9e9e";
-  for (let i = 1; i < ANCLAS_AQI.length; i++) {
-    const [a1, c1] = ANCLAS_AQI[i];
-    if (a <= a1) {
-      const [a0, c0] = ANCLAS_AQI[i - 1], t = (a - a0) / (a1 - a0), p = hex2rgb(c0), q = hex2rgb(c1);
-      return "#" + p.map((v, k) => Math.round(v + (q[k] - v) * t).toString(16).padStart(2, "0")).join("");
+function colorDe(v, variable = varVivo) {   // degradado continuo entre los colores de la escala
+  if (v == null) return "#9e9e9e";
+  const A = ESCALAS[variable].anclas;
+  if (v <= A[0][0]) return A[0][1];
+  for (let i = 1; i < A.length; i++) {
+    const [a1, c1] = A[i];
+    if (v <= a1) {
+      const [a0, c0] = A[i - 1], t = (v - a0) / (a1 - a0), p = hex2rgb(c0), q = hex2rgb(c1);
+      return "#" + p.map((x, k) => Math.round(x + (q[k] - x) * t).toString(16).padStart(2, "0")).join("");
     }
   }
-  return ANCLAS_AQI.at(-1)[1];
+  return A.at(-1)[1];
 }
 const tintaSobre = hex => { const [r, g, b] = hex2rgb(hex); return 0.299 * r + 0.587 * g + 0.114 * b > 150 ? "#000" : "#fff"; };
-const nombreAqi = a => NOMBRES_AQI.find(([, hi]) => a <= hi);
+const nombrePM = c => NOMBRES_PM.find(([, hi]) => c <= hi);
 const posValida = r => r && r.lat != null && r.lon != null && !(r.lat === 0 && r.lon === 0)
   && Math.abs(r.lat) <= 90 && Math.abs(r.lon) <= 180;
 
@@ -835,10 +831,10 @@ const maxDe = arrs => { let m = -Infinity; for (const a of arrs) for (const v of
 const esc = t => String(t).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 
 // ---------------------- Mapa en vivo (estilo mapa de sensores) ----------------------
-let modo = "aqi", promMin = 10, varVivo = "pm25", selVivo = "hp44", popupCerrado = false, centrado = false, semanaCargada = false;
+let promMin = 10, varVivo = "pm25", selVivo = "hp44", popupCerrado = false, centrado = false, semanaCargada = false;
 const PROMEDIOS = [[1, "Ahora"], [10, "10 min"], [30, "30 min"], [60, "1 h"], [360, "6 h"], [1440, "1 día"], [10080, "Semana"]];
 const NOMBRE_PROM = { 1: "1 minuto", 10: "10 minutos", 30: "30 minutos", 60: "1 hora", 360: "6 horas", 1440: "24 horas" };
-const VARS_VIVO = { pm25: ["PM2.5", "µg/m³"], pm10: ["PM10", "µg/m³"], pm1: ["PM1", "µg/m³"], temp: ["Temperatura", "°C"], hum: ["Humedad relativa", "%"] };
+const VARS_VIVO = { pm25: ["PM2.5", "µg/m³"], temp: ["Temperatura", "°C"], hum: ["Humedad relativa", "%"] };
 const fmtLargo = new Intl.DateTimeFormat("es-CL", { timeZone: TZ, day: "2-digit", month: "2-digit", year: "numeric",
   hour: "2-digit", minute: "2-digit", hour12: false });
 const fnMin = clave => EQUIPOS[clave].tipo === "instantaneo" ? claveMinuto30 : claveMinuto;
@@ -874,7 +870,7 @@ function posicion(todas) {
     nota: posValida(u) ? `GPS con fix · ${f(u.sats)} satélites` : `GPS sin fix ahora · posición del ${fmtHora.format(new Date(val.at(-1).ms))}` };
 }
 const distM = (a, b) => Math.hypot((a.lon - b.lon) * 111320 * Math.cos(a.lat * Math.PI / 180), (a.lat - b.lat) * 110540);
-const valorTxt = (c, campo = "pm25") => modo === "aqi" ? f(aqi(c, campo)) : f(c, c != null && c < 10 ? 1 : 0);
+const valorTxt = (c, variable = varVivo) => variable === "pm25" ? f(c, c != null && c < 10 ? 1 : 0) : f(c, variable === "temp" ? 1 : 0);
 
 const mapa = new maplibregl.Map({ container: "mapa",
   style: "https://basemaps.cartocdn.com/gl/voyager-gl-style/style.json",
@@ -909,30 +905,32 @@ function seleccionar(clave) {
 
 function tarjetaHTML(clave, todas, pos) {
   const eq = EQUIPOS[clave], est = estadoDe(todas.at(-1)), off = inactivo(todas);
-  const p = off ? { v: null } : promedioReciente(clave, todas, "pm25", promMin);
-  const a = aqi(p.v), col = colorAqi(a), tinta = tintaSobre(col), cat = a == null ? null : nombreAqi(a);
-  const unidad = modo === "aqi" ? "US EPA PM2.5 (AQI)" : "PM2.5 (µg/m³)";
+  const v = varVivo, [nomV, uniV] = VARS_VIVO[v];
+  const p = off ? { v: null } : promedioReciente(clave, todas, v, promMin);
+  const col = colorDe(p.v), tinta = tintaSobre(col), cat = v === "pm25" && p.v != null ? nombrePM(p.v) : null;
+  const unidad = `${nomV} (${uniV})`;
   const corr = todas.length && todas[0].corregida ? " corregido" : "";
   const lbl = promMin === 1 ? `Última lectura de ${unidad}${corr}` : `Promedio de ${NOMBRE_PROM[promMin]} de ${unidad}${corr}`;
   const celdas = PROMEDIOS.map(([m, n]) => {
-    const q = off ? { v: null, cob: 0 } : promedioReciente(clave, todas, "pm25", m), c = colorAqi(aqi(q.v));
+    const q = off ? { v: null, cob: 0 } : promedioReciente(clave, todas, v, m), c = colorDe(q.v);
     const tenue = q.v != null && m > 1 && q.cob < 0.75;
-    const det = q.v == null ? "sin datos" : `${f(q.v, 1)} µg/m³ · AQI ${f(aqi(q.v))} · ` +
+    const det = q.v == null ? "sin datos" : `${f(q.v, 1)} ${uniV} · ` +
       (m === 1 ? "última lectura" : `${pct(q.cob, 0)} de los minutos con dato${tenue ? " (menos del 75 %)" : ""}`);
     return [n, `<td class="v" style="background:${c};color:${tintaSobre(c)}${tenue ? ";opacity:.55" : ""}" title="${n}: ${det}">${valorTxt(q.v)}</td>`];
   });
   const u = ultimoValido(todas) || {};
   const bat = u.bat == null ? "—" : (u.bat === 0 ? "USB" : `${f(u.bat, 2)} V`);
   const fecha = u.msPM ? `${fmtLargo.format(new Date(u.msPM))} (hora de Chile)` : "Sin datos";
-  const txt = cat ? `<span class="catn">${cat[2]}</span> (AQI ${cat[0]}–${cat[1] === Infinity ? "500" : cat[1]}): ${cat[3]}`
-    : off ? `Sin datos hace más de ${HORAS_INACTIVO} h.` : "Sin datos de PM2.5 en el periodo.";
+  const txt = cat ? `<span class="catn">${cat[2]}</span> (${cat[1] === Infinity ? "más de " + f(cat[0], 1) : f(cat[0], 0) + "–" + f(cat[1], 1)} µg/m³): ${cat[3]}`
+    : off ? `Sin datos hace más de ${HORAS_INACTIVO} h.` : p.v == null ? `Sin datos de ${nomV.toLowerCase()} en el periodo.`
+    : v === "temp" ? "Temperatura del aire medida por el sensor SHT31." : "Humedad relativa del aire medida por el sensor SHT31.";
   return `<div class="tarj" style="background:${col};color:${tinta}">
     <div class="fila1"><span class="fecha">${fecha}</span><button class="cerrar" data-cerrar title="Cerrar">×</button></div>
     <div class="top"><div class="lbl">${lbl}${promMin === 1 ? "" : " es ahora"}</div><div class="num">${valorTxt(p.v)}</div></div>
     <div class="txt">${txt}</div>
     <div class="sens">Sensor: ${esc(eq.nombre)} <span>· ${est.texto}</span></div>
     <table><tr>${celdas.map(c => `<td>${c[0]}</td>`).join("")}</tr><tr>${celdas.map(c => c[1]).join("")}</tr></table>
-    <div class="extra">PM1 ${f(u.pm1, 1)} · PM10 ${f(u.pm10, 1)} µg/m³ · ${f(u.temp, 1)} °C · ${f(u.hum, 0)} % HR</div>
+    <div class="extra">Último minuto: PM2.5 ${f(u.pm25, 1)} µg/m³ · ${f(u.temp, 1)} °C · ${f(u.hum, 0)} % HR</div>
     <div class="extra">Señal ${f(u.csq)} CSQ · batería ${bat} · ${pos.nota}${eq.tipo === "instantaneo" ? " · lectura instantánea (firmware antiguo)" : ""}</div>
   </div>`;
 }
@@ -941,13 +939,12 @@ function pintarGrafico(clave, todas) {
   const eq = EQUIPOS[clave], ahora = Date.now(), desde = ahora - rangoH * 3600e3;
   const d = todas.filter(r => r.ms >= desde), fn = fnMin(clave);
   const bloque = promMin === 1 ? 1 : Math.min(promMin, 60);
-  const usaAqi = modo === "aqi" && !!AQI_TABLAS[varVivo];
-  const sg = c => { const s = serieGrilla(d, c, fn, desde, ahora, bloque); return { x: s.x, y: usaAqi ? s.y.map(v => aqi(v, varVivo)) : s.y }; };
+  const sg = c => { const s = serieGrilla(d, c, fn, desde, ahora, bloque); return { x: s.x, y: s.y }; };
   const [nom, uni] = VARS_VIVO[varVivo];
-  $("pg-titulo").textContent = usaAqi ? `US EPA ${nom} AQI` : `${nom} (${uni})`;
+  $("pg-titulo").textContent = `${nom} (${uni})`;
   const corrTxt = todas.length && todas[0].corregida && ["pm25", "temp", "hum"].includes(varVivo) ? " · corregido" : "";
   $("pg-sub").textContent = `${eq.nombre} · ${bloque === 1 ? "valor de cada minuto" : "promedio de " + NOMBRE_PROM[bloque]}${corrTxt}`;
-  const dec = usaAqi ? 0 : 1, uTxt = usaAqi ? "" : " " + uni;
+  const dec = 1, uTxt = " " + uni;
   const mk = c => ({ size: rangoH <= 24 ? 3 : 2, color: c });   // un dato aislado entre faltantes también se ve
   const med = eq.cols[varVivo + "_med"];
   const tr = [{ ...sg(varVivo), name: med ? "Media" : eq.nombre, type: "scatter", mode: "lines+markers", connectgaps: false,
@@ -957,13 +954,13 @@ function pintarGrafico(clave, todas) {
   const vals = tr[0].y.filter(v => v != null), prom = vals.length ? media(vals) : null;
   const esPM = varVivo.startsWith("pm"), hayDatos = vals.length > 0;
   const ymaxD = maxDe(tr.map(t => t.y));
-  const ymax = esPM ? Math.max(usaAqi ? 60 : 15, isFinite(ymaxD) ? ymaxD : 0) * 1.12 : null;
-  const cortes = usaAqi ? CORTES.aqi : CORTES[varVivo];
+  const ymax = esPM ? Math.max(15, isFinite(ymaxD) ? ymaxD : 0) * 1.12 : null;
+  const cortes = CORTES[varVivo];
   const shapes = esPM && cortes ? bandas(cortes, ymax, 0.22) : [];
   const annotations = [];
   if (prom != null) {
     shapes.push({ type: "line", xref: "paper", x0: 0, x1: 1, y0: prom, y1: prom, line: { color: "#333", width: 1.2, dash: "dash" } });
-    annotations.push({ xref: "paper", x: 1, xanchor: "left", y: prom, text: `${f(prom, usaAqi ? 0 : 1)}`, showarrow: false,
+    annotations.push({ xref: "paper", x: 1, xanchor: "left", y: prom, text: `${f(prom, 1)}`, showarrow: false,
       font: { size: 10, color: "#333" }, bgcolor: "rgba(255,255,255,.8)" });
   }
   if (!hayDatos) annotations.push({ xref: "paper", yref: "paper", x: 0.5, y: 0.5, text: "Sin datos en este periodo", showarrow: false, font: { size: 12, color: "#888" } });
@@ -979,10 +976,10 @@ function pintarGrafico(clave, todas) {
 }
 
 function pintarLeyenda() {
-  const et = modo === "aqi" ? ["0", "50", "100", "150", "200", "300"] : ["0", "9", "35", "55", "125", "225"];
-  $("ley-tit").textContent = modo === "aqi" ? "US EPA PM2.5 AQI" : "PM2.5 µg/m³ (cortes EPA)";
-  $("ley-barra").innerHTML = `<span class="nd">Sin dato</span>` + COLORES_CAT.map((c, i) =>
-    `<span style="background:linear-gradient(90deg,${c},${COLORES_CAT[i + 1] || c});color:${tintaSobre(c)}">${et[i]}</span>`).join("");
+  const E = ESCALAS[varVivo], A = E.anclas;
+  $("ley-tit").textContent = E.tit;
+  $("ley-barra").innerHTML = `<span class="nd">Sin dato</span>` + A.map(([, c], i) =>
+    `<span style="background:linear-gradient(90deg,${c},${(A[i + 1] || A[i])[1]});color:${tintaSobre(c)}">${E.et[i]}</span>`).join("");
   $("ley-hora").textContent = fmtLargo.format(new Date()) + " · hora de Chile";
 }
 
@@ -1010,8 +1007,8 @@ function pintarVivo() {
   mostrarAvisos("aviso", claves);
   pintarEstado(clave);
   for (const c of claves) {
-    const t = filasVivo(c), off = inactivo(t), p = off ? { v: null } : promedioReciente(c, t, "pm25", promMin);
-    const col = p.v == null ? "#9e9e9e" : colorAqi(aqi(p.v));
+    const t = filasVivo(c), off = inactivo(t), p = off ? { v: null } : promedioReciente(c, t, varVivo, promMin);
+    const col = colorDe(p.v);
     info[c] = { t, off, col, txt: p.v == null ? "" : valorTxt(p.v), est: estadoDe(t.at(-1)), pos: posicion(t) };
   }
   // Equipos a menos de 60 m (por ejemplo, juntos en la misma estación): se separan unos píxeles para que no se tapen.
@@ -1214,8 +1211,6 @@ function mejorDesfase(sensor, ref) {   // desfase (h) entre -2 y +2 con mayor r;
 
 const VARS = {
   pm25: { nombre: "PM2.5", unidad: "µg/m³", dec: 1, tol: v => Math.max(5, 0.2 * Math.abs(v)), pm: true },
-  pm10: { nombre: "PM10", unidad: "µg/m³", dec: 1, tol: v => Math.max(5, 0.2 * Math.abs(v)), pm: true },
-  pm1:  { nombre: "PM1", unidad: "µg/m³", dec: 1, tol: v => Math.max(5, 0.2 * Math.abs(v)), pm: true },
   temp: { nombre: "Temperatura", unidad: "°C", dec: 2, tol: () => 1 },
   hum:  { nombre: "Humedad", unidad: "%", dec: 1, tol: () => 5 },
 };
@@ -1404,7 +1399,6 @@ function pintarTablaCalidad(a, b) {
     ["Valor 0", pct(a.cerosPM), pct(b.cerosPM), a.cerosPM, b.cerosPM, false],
     ["Valor pegado (≥30 min iguales, sin contar 0)", pct(a.pegados), pct(b.pegados), a.pegados, b.pegados, false],
     ["Atípicos (> Q3 + 3·IQR)", pct(a.atipicos), pct(b.atipicos), a.atipicos, b.atipicos, false],
-    ["Orden PM1 ≤ PM2.5 ≤ PM10 no se cumple", pct(a.ordenPM), pct(b.ordenPM), a.ordenPM, b.ordenPM, false],
     ["sep", "Temperatura / humedad y señal"],
     ["Sin temperatura o humedad", pct(a.sinTH), pct(b.sinTH), a.sinTH, b.sinTH, false],
     ["Fuera de rango físico", pct(a.fueraTH), pct(b.fueraTH), a.fueraTH, b.fueraTH, false],
@@ -1721,10 +1715,14 @@ $("sel-corr").addEventListener("change", e => { $("sel-corr-vivo").value = e.tar
 $("indice").addEventListener("click", e => { const b = e.target.closest("button[data-ir]"); if (b) $(b.dataset.ir).scrollIntoView({ behavior: "smooth", block: "start" }); });
 $("var-vivo").addEventListener("click", e => {
   const b = e.target.closest("button"); if (!b) return;
-  document.querySelectorAll("#var-vivo button").forEach(x => x.classList.toggle("on", x === b));
-  varVivo = b.dataset.v; pintarVivo();
+  ponerIndicador(b.dataset.v);
 });
-$("sel-modo").addEventListener("change", e => { modo = e.target.value; pintarVivo(); });
+function ponerIndicador(v) {   // el selector "Indicador" y los botones del gráfico eligen lo mismo
+  varVivo = v; $("sel-modo").value = v;
+  document.querySelectorAll("#var-vivo button").forEach(x => x.classList.toggle("on", x.dataset.v === v));
+  pintarVivo();
+}
+$("sel-modo").addEventListener("change", e => ponerIndicador(e.target.value));
 $("sel-prom").addEventListener("change", e => { promMin = +e.target.value; pintarVivo(); });
 $("sel-corr-vivo").addEventListener("change", e => { $("sel-corr").value = e.target.value; pintarVivo(); });
 $("lista-sens").addEventListener("click", e => { const b = e.target.closest("button[data-c]"); if (b) seleccionar(b.dataset.c); });
