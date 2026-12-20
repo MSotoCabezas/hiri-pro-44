@@ -2,10 +2,10 @@
 
 **🔗 Ver el dashboard:** https://msotocabezas.github.io/hiri-pro-44/
 
-Página estática con tres pestañas:
+Página estática con dos pestañas:
 
-- **HP44 en vivo** (`#hp44`): firmware nuevo, media y mediana de cada minuto.
-- **HP30 en vivo** (`#hp30`): firmware antiguo 0.3.9.8, una lectura instantánea por envío (pestaña `HP30_ANTIGUO` de la hoja).
+- **Mapa en vivo** (`#hp44` o `#hp30` según el sensor elegido): mapa de sensores con HP44 (firmware nuevo, media y
+  mediana de cada minuto) y HP30 (firmware antiguo 0.3.9.8, una lectura instantánea por envío, pestaña `HP30_ANTIGUO`).
 - **Comparación HP30 vs HP44** (`#comparar`): completitud, regularidad del envío, calidad de datos (NA, ceros,
   valores pegados, atípicos, orden PM1 ≤ PM2.5 ≤ PM10), concordancia (sesgo, MAE, RMSE, r por minuto y por hora,
   recta de ajuste, % dentro de tolerancia) para PM1, PM2.5, PM10, temperatura y humedad, con series superpuestas,
@@ -36,12 +36,16 @@ calidad de datos (completitud, huecos, ceros, intervalo de envío) se calcula po
 **No usa servidor ni base de datos**: el navegador lee directo la hoja de Google «HIRI PRO 44 - Mediciones»
 (la copia que los equipos mandan cada minuto) y se refresca sola cada 60 s.
 
-La vista en vivo muestra:
-- PM2.5, PM10 y PM1 (media y mediana del minuto), con la categoría BUENA/REGULAR/MALA/MUY MALA de la pantalla del equipo.
-- Temperatura y humedad (SHT31), señal (CSQ), satélites y batería.
+El mapa en vivo muestra:
+- Cada sensor como un círculo con su valor, coloreado con la escala del índice de calidad del aire de la US EPA
+  (puntos de corte de PM2.5 de 2024: 9 / 35,4 / 55,4 / 125,4 / 225,4 µg/m³). Gris = sin datos hace más de 2 h.
+- Selector de indicador (US EPA PM2.5 AQI o µg/m³) y de promedio (último minuto, 10 min, 30 min, 1 h, 6 h, 24 h).
+- Tarjeta del sensor elegido, del color de su calidad del aire: valor actual, categoría y su significado, fila de
+  promedios (ahora, 10 min, 30 min, 1 h, 6 h, 1 día, semana; atenuado si tiene menos del 75 % de los minutos con dato),
+  PM1, PM10, temperatura, humedad, señal, batería y GPS.
+- Gráfico flotante de PM2.5, PM10, PM1, temperatura o humedad en 3 h, 24 h, 3 días o 7 días, con franjas de categoría
+  y una línea punteada con el promedio del periodo; los minutos sin dato quedan en blanco.
 - Estado: En línea / Atrasado (>3 min sin datos) / Inactivo (>2 h).
-- Mapa con la posición GPS y el recorrido (sin fix: última posición válida o el laboratorio).
-- Gráficos de 3 h, 24 h, 3 días y 7 días; los cortes de datos se ven como huecos.
 
 ---
 

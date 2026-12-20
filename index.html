@@ -89,66 +89,150 @@
     .kpi.pm { grid-column:1 / -1; }
     .duo { grid-template-columns: repeat(2, minmax(0,1fr)); }
   }
+  /* ===== Estilo mapa en vivo ===== */
+  html, body { font-family: "Helvetica Neue", Helvetica, Arial, sans-serif; }
+  header { flex-wrap:wrap; gap:8px 18px; padding:0 18px; min-height:52px; color:#fff; border-bottom:0;
+    background:linear-gradient(90deg,#0d3a3c 0%,#15605f 55%,#1e7d76 100%); }
+  header .marca { display:flex; align-items:baseline; gap:12px; }
+  header .logo { font-size:20px; font-weight:700; letter-spacing:.03em; white-space:nowrap; }
+  header .sub { color:rgba(255,255,255,.8); font-size:12px; }
+  header .pill { background:rgba(255,255,255,.16); color:#fff; }
+  nav.pestanas { width:auto; margin:0; gap:6px; }
+  nav.pestanas a { color:#fff; padding:6px 14px; border:0; border-radius:999px; font-size:14px; opacity:.88; }
+  nav.pestanas a.on { background:#fff; color:#0d3a3c; opacity:1; }
+  main.vivo { display:block; position:relative; padding:0; height:calc(100vh - 52px); min-height:600px; }
+  main.vivo #mapa { position:absolute; inset:0; height:auto; border-radius:0; }
+  .flot { position:absolute; z-index:3; background:#fff; color:#333; font-size:12px; border-radius:4px;
+    box-shadow:0 1px 4px rgba(0,0,0,.28); }
+  #aviso.flot { left:50%; bottom:76px; transform:translateX(-50%); max-width:560px; }
+  #panel-graf { top:10px; left:10px; width:470px; padding:8px 10px 6px; }
+  .pg-cab { display:flex; align-items:flex-start; gap:6px; }
+  .pg-tit { flex:1; text-align:center; }
+  #pg-titulo { display:block; font-size:17px; color:#222; }
+  #pg-sub { display:block; font-size:12.5px; color:#555; margin-top:2px; }
+  .cerrar { border:0; background:none; font-size:19px; line-height:1; cursor:pointer; color:#333; padding:0 2px; font-family:inherit; }
+  .pg-ctrl { display:flex; justify-content:space-between; flex-wrap:wrap; gap:6px; margin:7px 0 2px; }
+  .seg { display:inline-flex; border:1px solid #c9c9c9; border-radius:4px; overflow:hidden; }
+  .seg button { border:0; border-right:1px solid #ddd; background:#fff; color:#333; padding:3px 8px;
+    font:11.5px "Helvetica Neue", Helvetica, Arial, sans-serif; cursor:pointer; }
+  .seg button:last-child { border-right:0; }
+  .seg button.on { background:#333; color:#fff; }
+  main.vivo #grafico-pm { height:255px; }
+  .pie { display:flex; justify-content:space-between; gap:8px; color:#888; font-size:10.5px; }
+  #panel-der { top:10px; right:52px; width:220px; padding:10px; }
+  #panel-der h3 { font-size:10.5px; text-transform:uppercase; letter-spacing:.06em; color:#666; margin:10px 0 5px; }
+  #panel-der h3:first-child { margin-top:0; }
+  #panel-der select { width:100%; padding:4px 6px; font:12px "Helvetica Neue", Helvetica, Arial, sans-serif;
+    border:1px solid #c9c9c9; border-radius:4px; background:#fff; color:#333; }
+  .lista-sens button { display:flex; align-items:center; gap:8px; width:100%; text-align:left; border:1px solid transparent;
+    background:none; border-radius:4px; padding:4px; cursor:pointer; font:12px "Helvetica Neue", Helvetica, Arial, sans-serif; color:#333; }
+  .lista-sens button:hover { background:#f3f3f3; }
+  .lista-sens button.on { border-color:#333; }
+  .lista-sens small { color:#777; }
+  .bola { flex:none; width:26px; height:26px; border-radius:50%; display:grid; place-items:center; font-size:11px;
+    font-weight:700; border:1px solid rgba(0,0,0,.3); }
+  #leyenda { left:10px; bottom:26px; padding:6px 8px 5px; }
+  #ley-tit { font-size:10.5px; font-weight:700; margin-bottom:3px; }
+  .barra-aqi { display:flex; height:15px; font-size:10px; font-weight:700; line-height:15px; }
+  .barra-aqi span { width:40px; padding-left:3px; }
+  .barra-aqi .nd { width:48px; background:#9e9e9e; color:#fff; font-size:9px; }
+  #ley-hora { margin-top:3px; font-size:11px; color:#444; }
+  .mk { width:34px; height:34px; border-radius:50%; display:grid; place-items:center; cursor:pointer;
+    font:700 14px/1 "Helvetica Neue", Helvetica, Arial, sans-serif; border:1px solid rgba(0,0,0,.35);
+    box-shadow:0 1px 3px rgba(0,0,0,.3); }
+  .mk.sel { border:2.5px solid #000; }
+  .mk.off { width:24px; height:24px; }
+  .mk .eti { position:absolute; top:100%; margin-top:2px; font-size:10.5px; font-weight:700; color:#222; white-space:nowrap;
+    text-shadow:0 0 3px #fff, 0 0 3px #fff, 0 0 3px #fff; }
+  .maplibregl-popup.pop-aqi .maplibregl-popup-content { padding:0; background:transparent; border-radius:6px;
+    box-shadow:0 2px 10px rgba(0,0,0,.35); }
+  .maplibregl-popup.pop-aqi .maplibregl-popup-tip { display:none; }
+  .tarj { width:236px; padding:7px 9px 9px; border-radius:6px; font-size:11.5px; line-height:1.38;
+    font-family:"Helvetica Neue", Helvetica, Arial, sans-serif; }
+  .tarj .fila1 { display:flex; justify-content:space-between; align-items:flex-start; gap:6px; }
+  .tarj .fecha { font-size:9.5px; opacity:.9; }
+  .tarj .cerrar { color:inherit; font-size:15px; }
+  .tarj .top { display:flex; align-items:center; gap:6px; margin:3px 0 4px; }
+  .tarj .lbl { flex:1; font-weight:700; font-size:12px; line-height:1.3; }
+  .tarj .num { font-size:60px; font-weight:700; line-height:1; letter-spacing:-.02em; font-variant-numeric:tabular-nums; }
+  .tarj .txt { margin:2px 0 8px; }
+  .tarj .sens { font-weight:700; }
+  .tarj .sens span { font-weight:400; }
+  .tarj table { width:100%; border-collapse:collapse; margin-top:5px; text-align:center; table-layout:fixed;
+    background:rgba(255,255,255,.35); }
+  .tarj td { padding:2px 0; font-size:9.5px; color:#222; }
+  .tarj td.v { font-size:12px; font-variant-numeric:tabular-nums; }
+  .tarj .extra { margin-top:6px; font-size:10.5px; }
+  @media (max-width: 900px) {
+    main.vivo { height:auto; min-height:0; display:flex; flex-direction:column; }
+    main.vivo #mapa { position:relative; height:62vh; }
+    .flot { position:relative; inset:auto !important; transform:none !important; width:auto !important; margin:10px 10px 0; }
+    #leyenda { margin-bottom:10px; }
+  }
 </style>
 </head>
 <body>
 <header>
-  <div class="fila-cab">
-    <div>
-      <h1 id="titulo">HIRI PRO · Monitoreo en vivo</h1>
-      <div class="sub" id="subtitulo">Datos minuto a minuto desde la hoja de Google de los equipos</div>
-    </div>
-    <span class="pill" id="estado"><span class="dot"></span><span>Cargando…</span></span>
-    <div class="spacer"></div>
-    <div class="sub" id="ultima">Última medición: —</div>
-    <div class="sub" id="refresco">Se actualiza cada minuto</div>
+  <div class="marca">
+    <span class="logo">HIRI PRO</span>
+    <span class="sub" id="subtitulo">Calidad del aire en vivo</span>
   </div>
   <nav class="pestanas" id="pestanas">
-    <a href="#hp44" data-v="hp44"><span class="dot" style="background:var(--c44)"></span>HP44 en vivo</a>
-    <a href="#hp30" data-v="hp30"><span class="dot" style="background:var(--c30)"></span>HP30 en vivo</a>
+    <a href="#hp44" data-v="vivo" id="tab-vivo">Mapa en vivo</a>
     <a href="#comparar" data-v="comparar">Comparación HP30 vs HP44</a>
   </nav>
+  <div class="spacer"></div>
+  <span class="pill" id="estado"><span class="dot"></span><span>Cargando…</span></span>
+  <div class="sub" id="ultima">Última medición: —</div>
+  <div class="sub" id="refresco">Se actualiza cada minuto</div>
 </header>
 
 <!-- ===================== VISTA EN VIVO ===================== -->
-<main id="vista-vivo">
-  <div class="aviso" id="aviso"></div>
+<main id="vista-vivo" class="vivo">
+  <div id="mapa"></div>
+  <div class="aviso flot" id="aviso"></div>
 
-  <section id="kpis">
-    <div class="card kpi pm">
-      <h2>PM2.5</h2>
-      <div class="valor" id="k-pm25">—<small> µg/m³</small></div>
-      <div id="k-cat"></div>
-      <div class="det" id="k-pm25-det">—</div>
+  <section class="flot" id="panel-graf">
+    <div class="pg-cab">
+      <div class="pg-tit"><span id="pg-titulo">US EPA PM2.5 AQI</span><span id="pg-sub">Cargando…</span></div>
+      <button class="cerrar" id="pg-cerrar" title="Cerrar el gráfico (se vuelve a abrir al elegir un sensor)">×</button>
     </div>
-    <div class="card kpi"><h2>PM10</h2><div class="valor" id="k-pm10">—</div><div class="det" id="k-pm10-det">µg/m³</div></div>
-    <div class="card kpi"><h2>PM1</h2><div class="valor" id="k-pm1">—</div><div class="det" id="k-pm1-det">µg/m³</div></div>
-    <div class="card kpi"><h2>Temperatura</h2><div class="valor" id="k-temp">—</div><div class="det">SHT31</div></div>
-    <div class="card kpi"><h2>Humedad</h2><div class="valor" id="k-hum">—</div><div class="det">SHT31</div></div>
-    <div class="card kpi"><h2>Equipo</h2><div class="valor" id="k-csq">—</div><div class="det" id="k-eq-det">señal · satélites · batería</div></div>
-  </section>
-
-  <section class="card">
-    <h2>Ubicación</h2>
-    <div id="mapa"></div>
-    <div class="sub" id="gps-det" style="margin-top:8px;font-size:13px"></div>
-  </section>
-
-  <section class="card">
-    <div class="rangos" id="rangos">
-      <button data-h="3">3 h</button>
-      <button data-h="24" class="on">24 h</button>
-      <button data-h="72">3 días</button>
-      <button data-h="168">7 días</button>
+    <div class="pg-ctrl">
+      <div class="seg" id="var-vivo">
+        <button data-v="pm25" class="on">PM2.5</button><button data-v="pm10">PM10</button><button data-v="pm1">PM1</button><button data-v="temp">Temp.</button><button data-v="hum">Humedad</button>
+      </div>
+      <div class="seg" id="rangos">
+        <button data-h="3">3 h</button><button data-h="24" class="on">24 h</button><button data-h="72">3 días</button><button data-h="168">7 días</button>
+      </div>
     </div>
-    <h2>PM2.5 (µg/m³)</h2>
     <div id="grafico-pm"></div>
+    <div class="pie"><span>Arrastra para hacer zoom · doble clic para volver</span><span>Minutos sin dato quedan en blanco</span></div>
   </section>
 
-  <section class="card ancho">
-    <h2>Temperatura y humedad (SHT31)</h2>
-    <div id="grafico-amb"></div>
+  <section class="flot" id="panel-der">
+    <h3>Indicador</h3>
+    <select id="sel-modo">
+      <option value="aqi">US EPA PM2.5 AQI</option>
+      <option value="ug">PM2.5 en µg/m³</option>
+    </select>
+    <h3>Promedio</h3>
+    <select id="sel-prom">
+      <option value="1">Ahora (último minuto)</option>
+      <option value="10" selected>10 minutos</option>
+      <option value="30">30 minutos</option>
+      <option value="60">1 hora</option>
+      <option value="360">6 horas</option>
+      <option value="1440">24 horas</option>
+    </select>
+    <h3>Sensores</h3>
+    <div class="lista-sens" id="lista-sens"></div>
   </section>
+
+  <div class="flot" id="leyenda">
+    <div id="ley-tit"></div>
+    <div class="barra-aqi" id="ley-barra"></div>
+    <div id="ley-hora"></div>
+  </div>
 </main>
 
 <!-- ===================== VISTA COMPARACIÓN ===================== -->
@@ -465,13 +549,44 @@ function mostrarAvisos(idAviso, claves) {
 }
 
 // ---------------------- Vista en vivo ----------------------
-function categoria(pm) {
-  if (pm == null) return null;
-  if (pm <= 12) return ["BUENA", "var(--q1)"];
-  if (pm <= 35) return ["REGULAR", "var(--q2)"];
-  if (pm <= 55) return ["MALA", "var(--q3)"];
-  return ["MUY MALA", "var(--q4)"];
+// Índice de calidad del aire de la US EPA (puntos de corte de PM2.5 revisados en 2024) y su escala de colores.
+const AQI_TABLAS = {
+  pm25: { dec: 1, t: [[0, 9, 0, 50], [9.1, 35.4, 51, 100], [35.5, 55.4, 101, 150], [55.5, 125.4, 151, 200], [125.5, 225.4, 201, 300], [225.5, 325.4, 301, 500]] },
+  pm10: { dec: 0, t: [[0, 54, 0, 50], [55, 154, 51, 100], [155, 254, 101, 150], [255, 354, 151, 200], [355, 424, 201, 300], [425, 604, 301, 500]] },
+};
+function aqi(c, campo = "pm25") {
+  const T = AQI_TABLAS[campo];
+  if (c == null || !T) return null;
+  const p = 10 ** T.dec, x = Math.floor(Math.max(0, c) * p) / p;   // la EPA trunca la concentración
+  for (const [cl, ch, il, ih] of T.t) if (x <= ch) return Math.round((ih - il) / (ch - cl) * (Math.max(x, cl) - cl) + il);
+  return 500;
 }
+const COLORES_CAT = ["#00e400", "#ffff00", "#ff7e00", "#ff0000", "#8f3f97", "#7e0023"];
+const CORTES = { aqi: [0, 50, 100, 150, 200, 300, Infinity],
+  pm25: [0, 9, 35.4, 55.4, 125.4, 225.4, Infinity], pm10: [0, 54, 154, 254, 354, 424, Infinity] };
+const ANCLAS_AQI = [[0, "#00e400"], [50, "#ffff00"], [100, "#ff7e00"], [150, "#ff0000"], [200, "#8f3f97"], [300, "#7e0023"], [500, "#7e0023"]];
+const NOMBRES_AQI = [
+  [0, 50, "Buena", "la calidad del aire es satisfactoria y la contaminación representa poco o ningún riesgo."],
+  [51, 100, "Moderada", "calidad aceptable; las personas inusualmente sensibles podrían notar efectos con 24 horas de exposición."],
+  [101, 150, "Dañina para grupos sensibles", "niños, adultos mayores y personas con enfermedades respiratorias o cardíacas deberían reducir el esfuerzo prolongado al aire libre."],
+  [151, 200, "Dañina", "toda la población puede empezar a sentir efectos; los grupos sensibles, efectos más serios."],
+  [201, 300, "Muy dañina", "alerta sanitaria: aumenta el riesgo de efectos para toda la población."],
+  [301, Infinity, "Peligrosa", "emergencia sanitaria: es probable que toda la población se vea afectada."],
+];
+const hex2rgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
+function colorAqi(a) {   // degradado continuo entre los colores de cada categoría
+  if (a == null) return "#9e9e9e";
+  for (let i = 1; i < ANCLAS_AQI.length; i++) {
+    const [a1, c1] = ANCLAS_AQI[i];
+    if (a <= a1) {
+      const [a0, c0] = ANCLAS_AQI[i - 1], t = (a - a0) / (a1 - a0), p = hex2rgb(c0), q = hex2rgb(c1);
+      return "#" + p.map((v, k) => Math.round(v + (q[k] - v) * t).toString(16).padStart(2, "0")).join("");
+    }
+  }
+  return ANCLAS_AQI.at(-1)[1];
+}
+const tintaSobre = hex => { const [r, g, b] = hex2rgb(hex); return 0.299 * r + 0.587 * g + 0.114 * b > 150 ? "#000" : "#fff"; };
+const nombreAqi = a => NOMBRES_AQI.find(([, hi]) => a <= hi);
 const posValida = r => r && r.lat != null && r.lon != null && !(r.lat === 0 && r.lon === 0)
   && Math.abs(r.lat) <= 90 && Math.abs(r.lon) <= 180;
 
@@ -500,23 +615,6 @@ function ultimoValido(todas) {   // fila más reciente con PM2.5; los demás dat
   const conPM = [...todas].reverse().find(r => r.pm25 != null);
   return todas.length ? { ...u, ...(conPM || {}), msPM: conPM?.ms } : null;
 }
-function pintarKpis(clave, u) {
-  const eq = EQUIPOS[clave], inst = eq.tipo === "instantaneo";
-  const det = (v) => inst ? "µg/m³ · lectura instantánea" : `µg/m³ · mediana ${f(v, 1)}`;
-  $("k-pm25").innerHTML = `${f(u?.pm25)}<small> µg/m³</small>`;
-  const cat = categoria(u?.pm25);
-  $("k-cat").innerHTML = cat ? `<span class="cat" style="background:${cat[1]}">${cat[0]}</span>` : "";
-  const atraso = u?.msPM && Date.now() - u.msPM > MIN_ACTIVO * 60000 ? ` · dato de las ${fmtHora.format(new Date(u.msPM)).split(" ").pop()}` : "";
-  $("k-pm25-det").textContent = (inst ? "lectura instantánea (firmware antiguo)"
-    : `media del minuto · mediana ${f(u?.pm25_med, 1)}${u?.pm25_corr != null ? " · corregido " + f(u.pm25_corr, 1) : ""}`) + atraso;
-  $("k-pm10").textContent = f(u?.pm10); $("k-pm10-det").textContent = det(u?.pm10_med);
-  $("k-pm1").textContent = f(u?.pm1);   $("k-pm1-det").textContent = det(u?.pm1_med);
-  $("k-temp").innerHTML = u?.temp == null ? "—" : `${f(u.temp, 1)}<small> °C</small>`;
-  $("k-hum").innerHTML = u?.hum == null ? "—" : `${f(u.hum, 0)}<small> %</small>`;
-  $("k-csq").innerHTML = u?.csq == null ? "—" : `${f(u.csq)}<small> CSQ</small>`;
-  const bat = u?.bat == null ? "—" : (u.bat === 0 ? "USB" : `${f(u.bat, 2)} V`);
-  $("k-eq-det").textContent = `satélites ${f(u?.sats)} · batería ${bat}`;
-}
 // Serie sobre una grilla fija de minutos (o bloques de "prom" minutos) entre ini y fin.
 // Todo minuto/bloque sin dato válido queda como null: la línea se corta y el faltante se ve. Nunca se rellena.
 function serieGrilla(filas, campo, claveFn, ini, fin, prom = 1) {
@@ -538,85 +636,210 @@ function serieGrilla(filas, campo, claveFn, ini, fin, prom = 1) {
 }
 const cfgPlot = { displayModeBar: false, responsive: true };
 // Franjas de categoría de fondo, recortadas al máximo del eje (si llegan a 1000 el eje se estira y las líneas se aplastan).
-const bandasPM = ymax => [[0, 12, "#2ca25f"], [12, 35, "#e6c200"], [35, 55, "#f07c00"], [55, Infinity, "#d73027"]]
-  .filter(([a]) => a < ymax)
-  .map(([a, b, c]) => ({ type: "rect", xref: "paper", x0: 0, x1: 1, y0: a, y1: Math.min(b, ymax),
-    fillcolor: c, opacity: 0.07, line: { width: 0 }, layer: "below" }));
+function bandas(cortes, ymax, op = 0.1) {
+  return cortes.slice(0, -1).map((a, i) => [a, cortes[i + 1], COLORES_CAT[i]]).filter(([a]) => a < ymax)
+    .map(([a, b, c]) => ({ type: "rect", xref: "paper", x0: 0, x1: 1, y0: a, y1: Math.min(b, ymax),
+      fillcolor: c, opacity: op, line: { width: 0 }, layer: "below" }));
+}
+// Franjas de categoría EPA de PM2.5 (µg/m³), recortadas al máximo del eje para no aplastar las líneas.
+const bandasPM = ymax => bandas(CORTES.pm25, ymax, 0.1);
 const maxDe = arrs => { let m = -Infinity; for (const a of arrs) for (const v of a) if (v != null && v > m) m = v; return m; };
 const esc = t => String(t).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 
-function pintarGraficos(clave, todas) {
-  const eq = EQUIPOS[clave], desde = Date.now() - rangoH * 3600e3;
-  const d = todas.filter(r => r.ms >= desde);
-  const rangoX = [isoChile(desde), isoChile(Date.now())];
-  const fnK = eq.tipo === "instantaneo" ? claveMinuto30 : claveMinuto, ahora = Date.now();
-  const sg = c => serieGrilla(d, c, fnK, desde, ahora);
-  const mk = { size: rangoH <= 24 ? 3 : 2 };   // marcador: un minuto aislado entre faltantes también se ve
-  const trazas = [{ ...sg("pm25"), name: eq.tipo === "instantaneo" ? "Lectura" : "Media del minuto",
-    type: "scatter", mode: "lines+markers", marker: { ...mk, color: "#1d2330" }, line: { color: "#1d2330", width: 1.3 }, connectgaps: false }];
-  if (eq.cols.pm25_med) trazas.push({ ...sg("pm25_med"), name: "Mediana del minuto", type: "scatter", mode: "lines+markers",
-    marker: { ...mk, color: eq.color }, line: { color: eq.color, width: 1.3 }, connectgaps: false });
-  const ymax = Math.max(20, maxDe(trazas.map(t => t.y))) * 1.1;
-  Plotly.react("grafico-pm", trazas, {
-    margin: { t: 6, b: 30, l: 40, r: 10 }, shapes: bandasPM(ymax),
-    xaxis: { type: "date", range: rangoX }, yaxis: { range: [-ymax * 0.03, ymax], zeroline: false },
-    legend: { orientation: "h", y: 1.12, x: 0 }, hovermode: "x unified",
-  }, cfgPlot);
-  Plotly.react("grafico-amb", [
-    { ...sg("temp"), name: "Temperatura (°C)", type: "scatter", mode: "lines+markers", marker: { ...mk, color: "#d9480f" }, line: { color: "#d9480f", width: 1.3 }, connectgaps: false },
-    { ...sg("hum"), name: "Humedad (%)", type: "scatter", mode: "lines+markers", marker: { ...mk, color: "#2b7bd6" }, yaxis: "y2", line: { color: "#2b7bd6", width: 1.3 }, connectgaps: false },
-  ], {
-    margin: { t: 6, b: 30, l: 40, r: 40 }, xaxis: { type: "date", range: rangoX },
-    yaxis: { title: { text: "°C" } }, yaxis2: { title: { text: "%" }, overlaying: "y", side: "right", range: [0, 100] },
-    legend: { orientation: "h", y: 1.12, x: 0 }, hovermode: "x unified",
-  }, cfgPlot);
+// ---------------------- Mapa en vivo (estilo mapa de sensores) ----------------------
+let modo = "aqi", promMin = 10, varVivo = "pm25", selVivo = "hp44", popupCerrado = false, centrado = false, semanaCargada = false;
+const PROMEDIOS = [[1, "Ahora"], [10, "10 min"], [30, "30 min"], [60, "1 h"], [360, "6 h"], [1440, "1 día"], [10080, "Semana"]];
+const NOMBRE_PROM = { 1: "1 minuto", 10: "10 minutos", 30: "30 minutos", 60: "1 hora", 360: "6 horas", 1440: "24 horas" };
+const VARS_VIVO = { pm25: ["PM2.5", "µg/m³"], pm10: ["PM10", "µg/m³"], pm1: ["PM1", "µg/m³"], temp: ["Temperatura", "°C"], hum: ["Humedad relativa", "%"] };
+const fmtLargo = new Intl.DateTimeFormat("es-CL", { timeZone: TZ, day: "2-digit", month: "2-digit", year: "numeric",
+  hour: "2-digit", minute: "2-digit", hour12: false });
+const fnMin = clave => EQUIPOS[clave].tipo === "instantaneo" ? claveMinuto30 : claveMinuto;
+const inactivo = t => !t.length || Date.now() - t[t.length - 1].ms > HORAS_INACTIVO * 3600e3;
+
+// Promedio de los últimos "minutos" hasta ahora, con un valor por minuto (nunca se rellenan los faltantes).
+// cob = fracción de los minutos del periodo que tienen dato. minutos = 1: la última lectura válida.
+function promedioReciente(clave, todas, campo, minutos) {
+  const ahora = Date.now();
+  if (minutos === 1) {
+    for (let i = todas.length - 1; i >= 0; i--) {
+      const r = todas[i];
+      if (ahora - r.ms > HORAS_INACTIVO * 3600e3) break;
+      if (r[campo] != null) return { v: r[campo], cob: 1, ms: r.ms };
+    }
+    return { v: null, cob: 0 };
+  }
+  const fn = fnMin(clave), k1 = Math.floor(ahora / 60000) + 1, k0 = k1 - minutos, porMin = new Map();
+  for (let i = todas.length - 1; i >= 0; i--) {
+    const r = todas[i], k = fn(r);
+    if (k <= k0) break;
+    if (r[campo] != null && k <= k1 && !porMin.has(k)) porMin.set(k, r[campo]);
+  }
+  const vs = [...porMin.values()];
+  return { v: vs.length ? media(vs) : null, cob: Math.min(1, vs.length / minutos) };
 }
+// Posición: mediana de las últimas 30 posiciones GPS válidas (el GPS detenido salta unos metros); si no hay, la base.
+function posicion(todas) {
+  const val = todas.filter(posValida).slice(-30);
+  if (!val.length) return { lon: UBICACION_LAB.lon, lat: UBICACION_LAB.lat, nota: `sin fix de GPS · se muestra ${UBICACION_LAB.nombre}` };
+  const u = todas[todas.length - 1];
+  return { lon: cuantil(val.map(r => r.lon), 0.5), lat: cuantil(val.map(r => r.lat), 0.5),
+    nota: posValida(u) ? `GPS con fix · ${f(u.sats)} satélites` : `GPS sin fix ahora · posición del ${fmtHora.format(new Date(val.at(-1).ms))}` };
+}
+const distM = (a, b) => Math.hypot((a.lon - b.lon) * 111320 * Math.cos(a.lat * Math.PI / 180), (a.lat - b.lat) * 110540);
+const valorTxt = (c, campo = "pm25") => modo === "aqi" ? f(aqi(c, campo)) : f(c, c != null && c < 10 ? 1 : 0);
 
 const mapa = new maplibregl.Map({ container: "mapa",
   style: "https://basemaps.cartocdn.com/gl/voyager-gl-style/style.json",
-  center: [UBICACION_LAB.lon, UBICACION_LAB.lat], zoom: 14 });
-mapa.addControl(new maplibregl.NavigationControl(), "top-right");
-let mapaListo = false, pendienteMapa = null, centradoEn = null;
-mapa.on("load", () => {
-  mapa.addSource("recorrido", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
-  mapa.addLayer({ id: "recorrido", type: "line", source: "recorrido", paint: { "line-color": "#2b7bd6", "line-width": 2, "line-opacity": 0.6 } });
-  mapa.addSource("equipo", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
-  mapa.addLayer({ id: "equipo-halo", type: "circle", source: "equipo", paint: { "circle-radius": 22, "circle-color": ["get", "color"], "circle-opacity": 0.18 } });
-  mapa.addLayer({ id: "equipo", type: "circle", source: "equipo", paint: { "circle-radius": 12, "circle-color": ["get", "color"], "circle-stroke-color": "#fff", "circle-stroke-width": 2 } });
-  mapa.addLayer({ id: "equipo-txt", type: "symbol", source: "equipo",
-    layout: { "text-field": ["get", "etiqueta"], "text-size": 12, "text-offset": [0, 2.1], "text-font": ["Montserrat Regular"], "text-allow-overlap": true },
-    paint: { "text-color": "#1d2330", "text-halo-color": "#fff", "text-halo-width": 1.2 } });
-  mapaListo = true;
-  if (pendienteMapa) pendienteMapa();
-});
-function pintarMapa(clave, todas, colorEstado) {
-  const hacer = () => {
-    const u = todas[todas.length - 1], validas = todas.filter(posValida), ultPos = validas[validas.length - 1];
-    let lon, lat, nota;
-    if (posValida(u)) { lon = u.lon; lat = u.lat; nota = `GPS con fix · ${f(u.lat, 5)}, ${f(u.lon, 5)} · ${f(u.sats)} satélites`; }
-    else if (ultPos) { lon = ultPos.lon; lat = ultPos.lat; nota = `Sin fix ahora · última posición válida: ${fmtHora.format(new Date(ultPos.ms))}`; }
-    else { lon = UBICACION_LAB.lon; lat = UBICACION_LAB.lat; nota = `Sin fix de GPS en el periodo cargado · se muestra ${UBICACION_LAB.nombre}`; }
-    const pm = u && u.pm25 != null ? ` · ${f(u.pm25)} µg/m³` : "";
-    mapa.getSource("equipo").setData({ type: "FeatureCollection", features: [{ type: "Feature",
-      geometry: { type: "Point", coordinates: [lon, lat] }, properties: { color: colorEstado, etiqueta: EQUIPOS[clave].nombre + pm } }] });
-    const desde = Date.now() - rangoH * 3600e3, tramo = validas.filter(r => r.ms >= desde).map(r => [r.lon, r.lat]);
-    mapa.getSource("recorrido").setData({ type: "FeatureCollection", features: tramo.length > 1 ?
-      [{ type: "Feature", geometry: { type: "LineString", coordinates: tramo }, properties: {} }] : [] });
-    $("gps-det").textContent = nota;
-    if (centradoEn !== clave) { mapa.jumpTo({ center: [lon, lat], zoom: 14 }); centradoEn = clave; }
-  };
-  if (mapaListo) hacer(); else pendienteMapa = hacer;
+  center: [UBICACION_LAB.lon, UBICACION_LAB.lat], zoom: 14, attributionControl: { compact: true } });
+mapa.addControl(new maplibregl.NavigationControl(), "bottom-right");
+mapa.addControl(new maplibregl.FullscreenControl(), "top-right");
+const popup = new maplibregl.Popup({ className: "pop-aqi", closeButton: false, closeOnClick: false, maxWidth: "none", focusAfterOpen: false });
+const marcadores = {};
+function marcador(clave) {
+  if (marcadores[clave]) return marcadores[clave];
+  const el = document.createElement("div");
+  el.className = "mk";
+  el.innerHTML = `<span class="n"></span><span class="eti">${esc(EQUIPOS[clave].nombre)}</span>`;
+  el.addEventListener("click", ev => { ev.stopPropagation(); seleccionar(clave); });
+  const m = new maplibregl.Marker({ element: el }).setLngLat([UBICACION_LAB.lon, UBICACION_LAB.lat]).addTo(mapa);
+  return (marcadores[clave] = { m, el });
+}
+function offsetsPopup(dx) {   // la tarjeta se abre al lado del círculo del sensor, donde quepa
+  const r = 21;
+  return { center: [dx, 0], left: [dx + r, 0], right: [dx - r, 0], top: [dx, r], bottom: [dx, -r],
+    "top-left": [dx + r, r], "top-right": [dx - r, r], "bottom-left": [dx + r, -r], "bottom-right": [dx - r, -r] };
+}
+function seleccionar(clave) {
+  popupCerrado = false;
+  $("panel-graf").classList.remove("oculto");
+  if (location.hash === "#" + clave) pintarVivo(); else location.hash = "#" + clave;
+}
+
+function tarjetaHTML(clave, todas, pos) {
+  const eq = EQUIPOS[clave], est = estadoDe(todas.at(-1)), off = inactivo(todas);
+  const p = off ? { v: null } : promedioReciente(clave, todas, "pm25", promMin);
+  const a = aqi(p.v), col = colorAqi(a), tinta = tintaSobre(col), cat = a == null ? null : nombreAqi(a);
+  const unidad = modo === "aqi" ? "US EPA PM2.5 (AQI)" : "PM2.5 (µg/m³)";
+  const lbl = promMin === 1 ? `Última lectura de ${unidad}` : `Promedio de ${NOMBRE_PROM[promMin]} de ${unidad}`;
+  const celdas = PROMEDIOS.map(([m, n]) => {
+    const q = off ? { v: null, cob: 0 } : promedioReciente(clave, todas, "pm25", m), c = colorAqi(aqi(q.v));
+    const tenue = q.v != null && m > 1 && q.cob < 0.75;
+    const det = q.v == null ? "sin datos" : `${f(q.v, 1)} µg/m³ · AQI ${f(aqi(q.v))} · ` +
+      (m === 1 ? "última lectura" : `${pct(q.cob, 0)} de los minutos con dato${tenue ? " (menos del 75 %)" : ""}`);
+    return [n, `<td class="v" style="background:${c};color:${tintaSobre(c)}${tenue ? ";opacity:.55" : ""}" title="${n}: ${det}">${valorTxt(q.v)}</td>`];
+  });
+  const u = ultimoValido(todas) || {};
+  const bat = u.bat == null ? "—" : (u.bat === 0 ? "USB" : `${f(u.bat, 2)} V`);
+  const fecha = u.msPM ? `${fmtLargo.format(new Date(u.msPM))} (hora de Chile)` : "Sin datos";
+  const txt = cat ? `<b>${cat[2]}</b> (AQI ${cat[0]}–${cat[1] === Infinity ? "500" : cat[1]}): ${cat[3]}`
+    : off ? `Sin datos hace más de ${HORAS_INACTIVO} h.` : "Sin datos de PM2.5 en el periodo.";
+  return `<div class="tarj" style="background:${col};color:${tinta}">
+    <div class="fila1"><span class="fecha">${fecha}</span><button class="cerrar" data-cerrar title="Cerrar">×</button></div>
+    <div class="top"><div class="lbl">${lbl}${promMin === 1 ? "" : " es ahora"}</div><div class="num">${valorTxt(p.v)}</div></div>
+    <div class="txt">${txt}</div>
+    <div class="sens">Sensor: ${esc(eq.nombre)} <span>· ${est.texto}</span></div>
+    <table><tr>${celdas.map(c => `<td>${c[0]}</td>`).join("")}</tr><tr>${celdas.map(c => c[1]).join("")}</tr></table>
+    <div class="extra">PM1 ${f(u.pm1, 1)} · PM10 ${f(u.pm10, 1)} µg/m³ · ${f(u.temp, 1)} °C · ${f(u.hum, 0)} % HR</div>
+    <div class="extra">Señal ${f(u.csq)} CSQ · batería ${bat} · ${pos.nota}${eq.tipo === "instantaneo" ? " · lectura instantánea (firmware antiguo)" : ""}</div>
+  </div>`;
+}
+
+function pintarGrafico(clave, todas) {
+  const eq = EQUIPOS[clave], ahora = Date.now(), desde = ahora - rangoH * 3600e3;
+  const d = todas.filter(r => r.ms >= desde), fn = fnMin(clave);
+  const bloque = promMin === 1 ? 1 : Math.min(promMin, 60);
+  const usaAqi = modo === "aqi" && !!AQI_TABLAS[varVivo];
+  const sg = c => { const s = serieGrilla(d, c, fn, desde, ahora, bloque); return { x: s.x, y: usaAqi ? s.y.map(v => aqi(v, varVivo)) : s.y }; };
+  const [nom, uni] = VARS_VIVO[varVivo];
+  $("pg-titulo").textContent = usaAqi ? `US EPA ${nom} AQI` : `${nom} (${uni})`;
+  $("pg-sub").textContent = `${eq.nombre} · ${bloque === 1 ? "valor de cada minuto" : "promedio de " + NOMBRE_PROM[bloque]}`;
+  const dec = usaAqi ? 0 : 1, uTxt = usaAqi ? "" : " " + uni;
+  const mk = c => ({ size: rangoH <= 24 ? 3 : 2, color: c });   // un dato aislado entre faltantes también se ve
+  const med = eq.cols[varVivo + "_med"];
+  const tr = [{ ...sg(varVivo), name: med ? "Media" : eq.nombre, type: "scatter", mode: "lines+markers", connectgaps: false,
+    line: { color: "#333", width: 1.4 }, marker: mk("#333"), hovertemplate: `%{y:.${dec}f}${uTxt}<extra>${med ? "media" : eq.nombre}</extra>` }];
+  if (med) tr.push({ ...sg(varVivo + "_med"), name: "Mediana", type: "scatter", mode: "lines+markers", connectgaps: false,
+    line: { color: "#5b8fd6", width: 1.2 }, marker: mk("#5b8fd6"), hovertemplate: `%{y:.${dec}f}${uTxt}<extra>mediana</extra>` });
+  const vals = tr[0].y.filter(v => v != null), prom = vals.length ? media(vals) : null;
+  const esPM = varVivo.startsWith("pm"), hayDatos = vals.length > 0;
+  const ymaxD = maxDe(tr.map(t => t.y));
+  const ymax = esPM ? Math.max(usaAqi ? 60 : 15, isFinite(ymaxD) ? ymaxD : 0) * 1.12 : null;
+  const cortes = usaAqi ? CORTES.aqi : CORTES[varVivo];
+  const shapes = esPM && cortes ? bandas(cortes, ymax, 0.22) : [];
+  const annotations = [];
+  if (prom != null) {
+    shapes.push({ type: "line", xref: "paper", x0: 0, x1: 1, y0: prom, y1: prom, line: { color: "#333", width: 1.2, dash: "dash" } });
+    annotations.push({ xref: "paper", x: 1, xanchor: "left", y: prom, text: `<b>${f(prom, usaAqi ? 0 : 1)}</b>`, showarrow: false,
+      font: { size: 10, color: "#333" }, bgcolor: "rgba(255,255,255,.8)" });
+  }
+  if (!hayDatos) annotations.push({ xref: "paper", yref: "paper", x: 0.5, y: 0.5, text: "Sin datos en este periodo", showarrow: false, font: { size: 12, color: "#888" } });
+  Plotly.react("grafico-pm", tr, {
+    margin: { t: 4, b: tr.length > 1 ? 58 : 40, l: 34, r: 34 }, shapes, annotations,
+    font: { family: '"Helvetica Neue", Helvetica, Arial, sans-serif', size: 10.5, color: "#333" },
+    xaxis: { type: "date", range: [isoChile(desde), isoChile(ahora)], showgrid: false, linecolor: "#bbb", ticks: "outside", tickcolor: "#bbb" },
+    yaxis: esPM ? { range: [-ymax * 0.03, ymax], zeroline: false, gridcolor: "#e9e9e9" }
+      : { zeroline: false, gridcolor: "#e9e9e9", ...(varVivo === "hum" ? { range: [0, 100] } : {}) },
+    showlegend: tr.length > 1, legend: { orientation: "h", x: 0.5, xanchor: "center", y: -0.3, font: { size: 10 } },
+    hovermode: "x unified", plot_bgcolor: "#fff", paper_bgcolor: "#fff",
+  }, cfgPlot);
+}
+
+function pintarLeyenda() {
+  const et = modo === "aqi" ? ["0", "50", "100", "150", "200", "300"] : ["0", "9", "35", "55", "125", "225"];
+  $("ley-tit").textContent = modo === "aqi" ? "US EPA PM2.5 AQI" : "PM2.5 µg/m³ (cortes EPA)";
+  $("ley-barra").innerHTML = `<span class="nd">Sin dato</span>` + COLORES_CAT.map((c, i) =>
+    `<span style="background:linear-gradient(90deg,${c},${COLORES_CAT[i + 1] || c});color:${tintaSobre(c)}">${et[i]}</span>`).join("");
+  $("ley-hora").textContent = fmtLargo.format(new Date()) + " · hora de Chile";
+}
+
+function pintarVivo() {
+  if (vista === "comparar") return;
+  const claves = Object.keys(EQUIPOS), clave = selVivo, info = {};
+  mostrarAvisos("aviso", claves);
+  pintarEstado(clave);
+  for (const c of claves) {
+    const t = ordenadas(c), off = inactivo(t), p = off ? { v: null } : promedioReciente(c, t, "pm25", promMin);
+    const col = p.v == null ? "#9e9e9e" : colorAqi(aqi(p.v));
+    info[c] = { t, off, col, txt: p.v == null ? "" : valorTxt(p.v), est: estadoDe(t.at(-1)), pos: posicion(t) };
+  }
+  // Equipos a menos de 60 m (por ejemplo, juntos en la misma estación): se separan unos píxeles para que no se tapen.
+  const dx = Object.fromEntries(claves.map(c => [c, 0]));
+  if (claves.length === 2 && distM(info[claves[0]].pos, info[claves[1]].pos) < 60) { dx[claves[0]] = -19; dx[claves[1]] = 19; }
+  for (const c of claves) {
+    const { m, el } = marcador(c), i = info[c];
+    m.setLngLat([i.pos.lon, i.pos.lat]).setOffset([dx[c], 0]);
+    el.style.background = i.col; el.style.color = tintaSobre(i.col); el.style.zIndex = c === clave ? 2 : 1;
+    el.querySelector(".n").textContent = i.txt;
+    el.classList.toggle("sel", c === clave); el.classList.toggle("off", !i.txt);
+    el.title = `${EQUIPOS[c].nombre} · ${i.est.texto}`;
+  }
+  $("lista-sens").innerHTML = claves.map(c => `<button data-c="${c}" class="${c === clave ? "on" : ""}">
+    <span class="bola" style="background:${info[c].col};color:${tintaSobre(info[c].col)}">${info[c].txt}</span>
+    <span><b>${esc(EQUIPOS[c].nombre)}</b><br><small>${info[c].est.texto}</small></span></button>`).join("");
+  const s = info[clave];
+  if (!popupCerrado) {
+    popup.setLngLat([s.pos.lon, s.pos.lat]).setOffset(offsetsPopup(dx[clave])).setHTML(tarjetaHTML(clave, s.t, s.pos));
+    if (!popup.isOpen()) popup.addTo(mapa);
+  } else if (popup.isOpen()) popup.remove();
+  pintarGrafico(clave, s.t);
+  pintarLeyenda();
+  if (!centrado && s.t.length) {
+    const ancho = innerWidth > 900;
+    mapa.jumpTo({ center: [s.pos.lon, s.pos.lat], zoom: 15,
+      padding: ancho ? { left: 500, right: 300, top: 20, bottom: 20 } : { left: 0, right: 0, top: 0, bottom: 0 } });
+    centrado = true;
+  }
 }
 async function refrescarVivo() {
-  const clave = vista;
-  try { await asegurar(clave, rangoH); } catch (e) { errores[clave].push(e.message); }
-  if (vista !== clave) return;
-  mostrarAvisos("aviso", [clave]);
-  const todas = ordenadas(clave), color = pintarEstado(clave);
-  pintarKpis(clave, ultimoValido(todas));
-  pintarGraficos(clave, todas);
-  pintarMapa(clave, todas, color);
-  mapa.resize();
+  const claves = Object.keys(EQUIPOS), carga = h => Promise.all(claves.map(c =>
+    asegurar(c, h).catch(e => { errores[c].push(e.message); })));
+  await carga(Math.max(rangoH, 24));
+  pintarVivo();
+  if (!semanaCargada) {   // la semana (para el promedio semanal) se carga después de mostrar lo reciente
+    semanaCargada = true;
+    await carga(168);
+    pintarVivo();
+  }
 }
 
 // ---------------------- Estadística ----------------------
@@ -1180,14 +1403,15 @@ function pintarReferencia() {
 function cambiarVista() {
   const h = location.hash.replace("#", "");
   vista = ["hp44", "hp30", "comparar"].includes(h) ? h : "hp44";
-  document.querySelectorAll("#pestanas a").forEach(a => a.classList.toggle("on", a.dataset.v === vista));
   const comp = vista === "comparar";
+  if (!comp) { if (selVivo !== vista) popupCerrado = false; selVivo = vista; }
+  $("tab-vivo").href = "#" + selVivo;
+  document.querySelectorAll("#pestanas a").forEach(a => a.classList.toggle("on", (a.dataset.v === "comparar") === comp));
   $("vista-vivo").classList.toggle("oculto", comp);
   $("vista-comp").classList.toggle("oculto", !comp);
-  $("titulo").textContent = comp ? "HIRI PRO · Comparación HP30 vs HP44" : `HIRI PRO ${vista.slice(2)} · Monitoreo en vivo`;
-  $("subtitulo").textContent = comp ? "Completitud, calidad y concordancia entre el firmware antiguo (HP30) y el nuevo (HP44)"
-    : (EQUIPOS[vista].tipo === "instantaneo" ? "Una lectura instantánea por envío (firmware antiguo)" : "Media y mediana de cada minuto (firmware nuevo)");
-  document.title = comp ? "HIRI PRO · Comparación HP30 vs HP44" : `HIRI PRO ${vista.slice(2)} · En vivo`;
+  $("subtitulo").textContent = comp ? "Comparación HP30 vs HP44 y estación SINCA" : "Calidad del aire en vivo · datos minuto a minuto";
+  document.title = comp ? "HIRI PRO · Comparación HP30 vs HP44" : `HIRI PRO · Mapa en vivo (${EQUIPOS[selVivo].nombre})`;
+  if (!comp) { mapa.resize(); if (ordenadas(selVivo).length) pintarVivo(); }
   refrescar();
 }
 let refrescando = null, otraVez = false;
@@ -1215,6 +1439,16 @@ $("sel-var").addEventListener("click", e => {
   varComp = b.dataset.v; refrescar();
 });
 $("sel-base").addEventListener("change", refrescar);
+$("var-vivo").addEventListener("click", e => {
+  const b = e.target.closest("button"); if (!b) return;
+  document.querySelectorAll("#var-vivo button").forEach(x => x.classList.toggle("on", x === b));
+  varVivo = b.dataset.v; pintarVivo();
+});
+$("sel-modo").addEventListener("change", e => { modo = e.target.value; pintarVivo(); });
+$("sel-prom").addEventListener("change", e => { promMin = +e.target.value; pintarVivo(); });
+$("lista-sens").addEventListener("click", e => { const b = e.target.closest("button[data-c]"); if (b) seleccionar(b.dataset.c); });
+$("pg-cerrar").addEventListener("click", () => $("panel-graf").classList.add("oculto"));
+document.addEventListener("click", e => { if (e.target.closest("[data-cerrar]")) { popupCerrado = true; popup.remove(); } });
 window.addEventListener("hashchange", cambiarVista);
 
 cambiarVista();
