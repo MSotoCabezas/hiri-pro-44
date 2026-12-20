@@ -1000,7 +1000,7 @@ function filasVivo(clave) {
     return c;
   });
 }
-let ultimoSel = null;
+let ultimoSel = null, firmaEncuadre = "";
 function pintarVivo() {
   if (vista === "comparar") return;
   const claves = Object.keys(EQUIPOS), clave = selVivo, info = {};
@@ -1043,11 +1043,17 @@ function pintarVivo() {
   if (centrado && ultimoSel !== clave && s.t.length && !mapa.getBounds().contains([s.pos.lon, s.pos.lat]))
     mapa.easeTo({ center: [s.pos.lon, s.pos.lat], duration: 800 });
   ultimoSel = clave;
-  if (!centrado && s.t.length) {
+  // Encuadre: el mapa abarca a todos los sensores activos (con dato en las últimas HORAS_INACTIVO h; si no hay
+  // ninguno, a todos). Se hace al abrir o recargar la página y cada vez que cambia qué sensores están activos o dónde están.
+  const activos = claves.filter(c => info[c].t.length && !info[c].off), enc = activos.length ? activos : claves.filter(c => info[c].t.length);
+  const firma = enc.map(c => `${c}:${info[c].pos.lon.toFixed(3)},${info[c].pos.lat.toFixed(3)}`).join("|");
+  if (enc.length && (!centrado || firma !== firmaEncuadre)) {
     const ancho = innerWidth > 900;
-    mapa.jumpTo({ center: [s.pos.lon, s.pos.lat], zoom: 15,
-      padding: ancho ? { left: 500, right: 300, top: 20, bottom: 20 } : { left: 0, right: 0, top: 0, bottom: 0 } });
-    centrado = true;
+    const padding = ancho ? { left: 480, right: 340, top: 110, bottom: 80 } : { left: 45, right: 45, top: 45, bottom: 45 };
+    const lons = enc.map(c => info[c].pos.lon), lats = enc.map(c => info[c].pos.lat);
+    mapa.fitBounds([[Math.min(...lons), Math.min(...lats)], [Math.max(...lons), Math.max(...lats)]],
+      { padding, maxZoom: 15, duration: centrado ? 800 : 0 });
+    centrado = true; firmaEncuadre = firma;
   }
 }
 async function refrescarVivo() {
