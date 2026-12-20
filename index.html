@@ -221,16 +221,58 @@
   .lista-sens .nom { font-size:13px; color:var(--text); }
   .hint { color:var(--muted); font-size:11.5px; margin:8px 2px 0; line-height:1.4; }
   footer { line-height:1.6; }
+  #tarjeta-movil { display:none; }
+  .js-plotly-plot, .maplibregl-canvas-container { -webkit-tap-highlight-color:transparent; }
   @media (max-width: 1000px) {
     main { grid-template-columns: minmax(0,1fr) !important; }
     #resumen li { padding-left:0; text-indent:0; }
     .eti-res { width:auto; padding:1px 10px; margin-bottom:2px; }
   }
   @media (max-width: 900px) {
+    /* cabecera compacta: logo y estado arriba, pestañas abajo a todo el ancho */
+    header { padding:8px 12px 10px; gap:8px 10px; min-height:0; }
+    header .marca { order:1; }
+    header #subtitulo, #refresco, #ultima, header .spacer { display:none; }
+    header .pill { order:2; margin-left:auto; font-size:11px; padding:3px 9px; max-width:62%;
+      white-space:nowrap; overflow:hidden; text-overflow:ellipsis; display:inline-block; }
+    header .pill .dot { display:inline-block; vertical-align:0; margin-right:5px; }
+    nav.pestanas { order:3; width:100%; }
+    nav.pestanas a { flex:1; text-align:center; padding:8px 6px; font-size:13.5px; background:rgba(255,255,255,.12); }
+    /* controles cómodos para el dedo; 16 px evita que iPhone haga zoom al tocar una lista */
+    select, #panel-der select { font-size:16px !important; padding:7px 8px; }
+    .seg button, .rangos button, .barra-comp button { padding:7px 11px; font-size:13px; }
+    .rangos { float:none; margin:0 0 10px; }
+    /* comparación */
+    main { padding:12px 10px 16px; gap:12px; }
+    .card { padding:14px 13px; }
+    .g { height:280px; } .g.alto { height:320px; }
+    .bloque { font-size:17px; margin-top:14px; }
+    .barra-comp { gap:8px 10px; }
+    .indice { width:100%; }
+    .indice button { flex:1 1 40%; }
+    table.t { font-size:12.5px; }
+    details.como dl { grid-template-columns:1fr; gap:1px; }
+    details.como dd { margin-bottom:6px; }
+    footer { padding:0 12px 20px; }
+    /* mapa en vivo: mapa, tarjeta, gráfico, opciones y leyenda, uno bajo otro */
+    nav.pestanas .larga, #pg-cerrar { display:none; }
+    #tarjeta-movil { display:block; margin:10px 10px 0; }
+    #tarjeta-movil .tarj { width:auto; font-size:13px; padding:12px 14px 14px; border-radius:12px;
+      box-shadow:0 1px 4px rgba(0,0,0,.2); }
+    #tarjeta-movil .tarj .cerrar { display:none; }
+    #tarjeta-movil .tarj .fecha { font-size:11px; }
+    #tarjeta-movil .tarj .lbl { font-size:14px; }
+    #tarjeta-movil .tarj .num { font-size:68px; }
+    #tarjeta-movil .tarj td { font-size:11px; padding:4px 0; }
+    #tarjeta-movil .tarj td.v { font-size:14px; }
+    #tarjeta-movil .tarj .extra { font-size:12px; }
+    .flot { border-radius:12px; padding:12px !important; }
+    main.vivo #grafico-pm { height:260px; }
+    .lista-sens button { padding:8px 6px; }
     .barra-comp { position:static; }
     .barra-comp .info { margin-left:0; }
     main.vivo { height:auto; min-height:0; display:flex; flex-direction:column; }
-    main.vivo #mapa { position:relative; height:62vh; }
+    main.vivo #mapa { position:relative; height:52vh; height:52svh; min-height:300px; }
     .flot { position:relative; inset:auto !important; transform:none !important; width:auto !important; margin:10px 10px 0; }
     #leyenda { margin-bottom:10px; }
   }
@@ -244,7 +286,7 @@
   </div>
   <nav class="pestanas" id="pestanas">
     <a href="#hp44" data-v="vivo" id="tab-vivo">Mapa en vivo</a>
-    <a href="#comparar" data-v="comparar">Comparación HP30 vs HP44</a>
+    <a href="#comparar" data-v="comparar">Comparación<span class="larga"> HP30 vs HP44</span></a>
   </nav>
   <div class="spacer"></div>
   <span class="pill" id="estado"><span class="dot"></span><span>Cargando…</span></span>
@@ -256,6 +298,7 @@
 <main id="vista-vivo" class="vivo">
   <div id="mapa"></div>
   <div class="aviso flot" id="aviso"></div>
+  <div id="tarjeta-movil"></div>
 
   <section class="flot" id="panel-graf">
     <div class="pg-cab">
@@ -271,7 +314,7 @@
       </div>
     </div>
     <div id="grafico-pm"></div>
-    <div class="pie"><span>Arrastra para hacer zoom · doble clic para volver</span><span>Minutos sin dato quedan en blanco</span></div>
+    <div class="pie"><span id="pie-zoom">Arrastra para hacer zoom · doble clic para volver</span><span>Minutos sin dato quedan en blanco</span></div>
   </section>
 
   <section class="flot" id="panel-der">
@@ -717,9 +760,18 @@ function serieGrilla(filas, campo, claveFn, ini, fin, prom = 1) {
 const cfgPlot = { displayModeBar: false, responsive: true, locale: "es" };
 // Tipografía y colores comunes a todos los gráficos (cada gráfico puede sobrescribirlos).
 const _react = Plotly.react.bind(Plotly);
-Plotly.react = (el, data, layout = {}, cfg) => _react(el, data, {
-  font: { family: '"Helvetica Neue", Helvetica, Arial, sans-serif', size: 11, color: "#475467" },
-  hoverlabel: { font: { family: '"Helvetica Neue", Helvetica, Arial, sans-serif', size: 12 } }, ...layout }, cfg);
+// En pantallas táctiles los gráficos no capturan el arrastre: el dedo desplaza la página y un toque muestra los valores.
+const tactil = matchMedia("(pointer: coarse)").matches || innerWidth <= 900;
+Plotly.react = (el, data, layout = {}, cfg) => {
+  const l = { font: { family: '"Helvetica Neue", Helvetica, Arial, sans-serif', size: 11, color: "#475467" },
+    hoverlabel: { font: { family: '"Helvetica Neue", Helvetica, Arial, sans-serif', size: 12 } }, ...layout };
+  if (tactil) {
+    l.dragmode = false;
+    l.xaxis = { ...(l.xaxis || {}) }; l.yaxis = { ...(l.yaxis || {}) };
+    for (const k of Object.keys(l)) if (/^[xy]axis\d*$/.test(k)) l[k] = { ...l[k], fixedrange: true };
+  }
+  return _react(el, data, l, tactil ? { ...cfg, scrollZoom: false } : cfg);
+};
 // Franjas de categoría de fondo, recortadas al máximo del eje (si llegan a 1000 el eje se estira y las líneas se aplastan).
 function bandas(cortes, ymax, op = 0.1) {
   return cortes.slice(0, -1).map((a, i) => [a, cortes[i + 1], COLORES_CAT[i]]).filter(([a]) => a < ymax)
@@ -775,7 +827,11 @@ const valorTxt = (c, campo = "pm25") => modo === "aqi" ? f(aqi(c, campo)) : f(c,
 
 const mapa = new maplibregl.Map({ container: "mapa",
   style: "https://basemaps.cartocdn.com/gl/voyager-gl-style/style.json",
-  center: [UBICACION_LAB.lon, UBICACION_LAB.lat], zoom: 14, attributionControl: { compact: true } });
+  center: [UBICACION_LAB.lon, UBICACION_LAB.lat], zoom: 14, attributionControl: { compact: true },
+  cooperativeGestures: tactil,   // celular: un dedo desplaza la página, dos dedos mueven el mapa
+  locale: { "CooperativeGesturesHandler.MobileHelpText": "Usa dos dedos para mover el mapa",
+    "CooperativeGesturesHandler.WindowsHelpText": "Usa Ctrl + rueda para hacer zoom en el mapa",
+    "CooperativeGesturesHandler.MacHelpText": "Usa ⌘ + rueda para hacer zoom en el mapa" } });
 mapa.addControl(new maplibregl.NavigationControl(), "bottom-right");
 mapa.addControl(new maplibregl.FullscreenControl(), "top-right");
 const popup = new maplibregl.Popup({ className: "pop-aqi", closeButton: false, closeOnClick: false, maxWidth: "none", focusAfterOpen: false });
@@ -902,7 +958,10 @@ function pintarVivo() {
     <span class="bola" style="background:${info[c].col};color:${tintaSobre(info[c].col)}">${info[c].txt}</span>
     <span><span class="nom">${esc(EQUIPOS[c].nombre)}</span><br><small>${info[c].est.texto}</small></span></button>`).join("");
   const s = info[clave];
-  if (!popupCerrado) {
+  const angosto = innerWidth <= 900;
+  $("tarjeta-movil").innerHTML = angosto ? tarjetaHTML(clave, s.t, s.pos) : "";
+  if (angosto) { if (popup.isOpen()) popup.remove(); }
+  else if (!popupCerrado) {
     popup.setLngLat([s.pos.lon, s.pos.lat]).setOffset(offsetsPopup(dx[clave])).setHTML(tarjetaHTML(clave, s.t, s.pos));
     if (!popup.isOpen()) popup.addTo(mapa);
   } else if (popup.isOpen()) popup.remove();
@@ -1537,6 +1596,12 @@ $("pg-cerrar").addEventListener("click", () => $("panel-graf").classList.add("oc
 document.addEventListener("click", e => { if (e.target.closest("[data-cerrar]")) { popupCerrado = true; popup.remove(); } });
 window.addEventListener("hashchange", cambiarVista);
 
+if (tactil) $("pie-zoom").textContent = "Toca el gráfico para ver los valores";
+let anchoPrevio = innerWidth;
+window.addEventListener("resize", () => {   // al girar el teléfono, la tarjeta pasa del globo al panel y viceversa
+  if ((anchoPrevio <= 900) !== (innerWidth <= 900) && vista !== "comparar") { centrado = false; pintarVivo(); }
+  anchoPrevio = innerWidth;
+});
 cambiarVista();
 setInterval(refrescar, REFRESCO_MS);
 setInterval(() => { if (vista !== "comparar") pintarEstado(vista); else pintarEstadoComp(); }, 15000);
