@@ -4,8 +4,9 @@
 
 Página estática con dos pestañas:
 
-- **Mapa en vivo** (`#hp44` o `#hp30` según el sensor elegido): mapa de sensores con HP44 (firmware nuevo, media y
-  mediana de cada minuto) y HP30 (firmware antiguo 0.3.9.8, una lectura instantánea por envío, pestaña `HP30_ANTIGUO`).
+- **Mapa en vivo** (`#hp44`, `#hp30` o `#hp29` según el sensor elegido): mapa de sensores con HP44 (firmware nuevo, media y
+  mediana de cada minuto), HP30 (firmware antiguo 0.3.9.8, una lectura instantánea por envío, pestaña `HP30_ANTIGUO`)
+  y HP29 (firmware nuevo, mismo formato que HP44, pestaña `HP29`). Para sumar otro HIRI: agrégalo en `EQUIPOS`.
 - **Comparación HP30 vs HP44** (`#comparar`): completitud, regularidad del envío, calidad de datos (NA, ceros,
   valores pegados, atípicos, orden PM1 ≤ PM2.5 ≤ PM10), concordancia (sesgo, MAE, RMSE, r por minuto y por hora,
   recta de ajuste, % dentro de tolerancia) para PM1, PM2.5, PM10, temperatura y humedad, con series superpuestas,

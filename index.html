@@ -560,7 +560,10 @@ const EQUIPOS = {
   hp30: { nombre: "HP30", serie: "HIRIPRO-30", color: "#f47230", pestana: "HP30_ANTIGUO", tipo: "instantaneo",
     cols: { fecha_utc: "fecha_utc", pm1: "pm1", pm25: "pm25", pm10: "pm10",
       temp: "temp_sht31", hum: "hum_sht31", lat: "lat", lon: "lon", sats: "sats", csq: "csq", bat: "bat_v" } },
+  // HP29: firmware nuevo (0.7.0), mismo formato que HP44, en la pestaña "HP29" (la crea el Apps Script v15).
+  hp29: { nombre: "HP29", serie: "HIRIPRO-29", color: "#8e44ad", pestana: "HP29", tipo: "minuto", cols: null },
 };
+EQUIPOS.hp29.cols = EQUIPOS.hp44.cols;
 const OBLIGATORIAS = ["fecha_utc", "pm25"];
 const REFRESCO_MS = 60 * 1000;
 const MIN_ACTIVO = 3;        // minutos sin dato para pasar a "Atrasado"
@@ -612,10 +615,10 @@ const SOL = { lat: -35.4065, lon: -71.6334 };   // posición usada para separar 
 const MIN_POR_HORA = 45;     // minutos con PM2.5 válido para que el promedio horario de un sensor cuente (75 %)
 // =========================================================
 
-const datos = { hp44: new Map(), hp30: new Map() };   // ms UTC -> fila
-const cargadoDesde = { hp44: Infinity, hp30: Infinity };
+const datos = Object.fromEntries(Object.keys(EQUIPOS).map(c => [c, new Map()]));   // ms UTC -> fila
+const cargadoDesde = Object.fromEntries(Object.keys(EQUIPOS).map(c => [c, Infinity]));
 const letras = {};                                     // "hojaId|pestaña" -> {col: letra}
-const errores = { hp44: [], hp30: [] };
+const errores = Object.fromEntries(Object.keys(EQUIPOS).map(c => [c, []]));
 let vista = "hp44", rangoH = 24, rangoComp = 0, varComp = "pm25";
 
 const $ = id => document.getElementById(id);
@@ -1000,6 +1003,7 @@ function filasVivo(clave) {
     return c;
   });
 }
+let ultimoSel = null;
 function pintarVivo() {
   if (vista === "comparar") return;
   const claves = Object.keys(EQUIPOS), clave = selVivo, info = {};
@@ -1011,8 +1015,12 @@ function pintarVivo() {
     info[c] = { t, off, col, txt: p.v == null ? "" : valorTxt(p.v), est: estadoDe(t.at(-1)), pos: posicion(t) };
   }
   // Equipos a menos de 60 m (por ejemplo, juntos en la misma estación): se separan unos píxeles para que no se tapen.
-  const dx = Object.fromEntries(claves.map(c => [c, 0]));
-  if (claves.length === 2 && distM(info[claves[0]].pos, info[claves[1]].pos) < 60) { dx[claves[0]] = -19; dx[claves[1]] = 19; }
+  const dx = Object.fromEntries(claves.map(c => [c, 0])), grupos = [];
+  for (const c of claves) {
+    const g = grupos.find(g => distM(info[g[0]].pos, info[c].pos) < 60);
+    if (g) g.push(c); else grupos.push([c]);
+  }
+  for (const g of grupos) g.forEach((c, i) => { dx[c] = (i - (g.length - 1) / 2) * 38; });
   for (const c of claves) {
     const { m, el } = marcador(c), i = info[c];
     m.setLngLat([i.pos.lon, i.pos.lat]).setOffset([dx[c], 0]);
@@ -1034,6 +1042,10 @@ function pintarVivo() {
   } else if (popup.isOpen()) popup.remove();
   pintarGrafico(clave, s.t);
   pintarLeyenda();
+  // Al elegir otro sensor, el mapa se mueve hasta él si queda fuera de la vista.
+  if (centrado && ultimoSel !== clave && s.t.length && !mapa.getBounds().contains([s.pos.lon, s.pos.lat]))
+    mapa.easeTo({ center: [s.pos.lon, s.pos.lat], duration: 800 });
+  ultimoSel = clave;
   if (!centrado && s.t.length) {
     const ancho = innerWidth > 900;
     mapa.jumpTo({ center: [s.pos.lon, s.pos.lat], zoom: 15,
@@ -1668,7 +1680,7 @@ function pintarReferencia() {
 // ---------------------- Navegación y ciclo ----------------------
 function cambiarVista() {
   const h = location.hash.replace("#", "");
-  vista = ["hp44", "hp30", "comparar"].includes(h) ? h : "hp44";
+  vista = h in EQUIPOS || h === "comparar" ? h : "hp44";
   const comp = vista === "comparar";
   if (!comp) { if (selVivo !== vista) popupCerrado = false; selVivo = vista; }
   $("tab-vivo").href = "#" + selVivo;
