@@ -7,12 +7,14 @@
 <link href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" rel="stylesheet">
 <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
 <script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
+<script src="https://cdn.plot.ly/plotly-locale-es-latest.js"></script>
 <style>
   :root {
-    --bg:#f5f6f8; --card:#fff; --text:#1d2330; --muted:#6b7280; --line:#e5e7eb;
-    --ok:#2ca25f; --warn:#e6a100; --bad:#d73027; --off:#9aa0a6;
+    --bg:#f2f5f7; --card:#fff; --text:#1f2a37; --muted:#667085; --line:#e4e9ee;
+    --ok:#12a150; --warn:#e08a00; --bad:#e5484d; --off:#9aa0a6;
+    --marca:#17706b; --marca-suave:#e3f3f1; --cref:#334155;
     --q1:#2ca25f; --q2:#e6c200; --q3:#f07c00; --q4:#d73027;
-    --c44:#1f5fbf; --c30:#d9480f;
+    --c44:#257de0; --c30:#f47230;
   }
   * { box-sizing:border-box; }
   html, body { margin:0; background:var(--bg); color:var(--text);
@@ -163,7 +165,70 @@
   .tarj td { padding:2px 0; font-size:9.5px; color:#222; }
   .tarj td.v { font-size:12px; font-variant-numeric:tabular-nums; }
   .tarj .extra { margin-top:6px; font-size:10.5px; }
+  /* ===== Pulido general ===== */
+  body { background:var(--bg); }
+  b, strong { font-weight:600; }
+  main { gap:16px; }
+  .card { border:0; border-radius:12px; padding:16px 18px;
+    box-shadow:0 1px 2px rgba(16,24,40,.05), 0 1px 4px rgba(16,24,40,.07); }
+  .card h2 { font-size:15px; font-weight:600; color:var(--text); text-transform:none; letter-spacing:0; margin:0 0 12px; }
+  .bloque { font-size:19px; font-weight:600; border-bottom:0; margin:22px 0 0; padding:2px 0 2px 12px;
+    border-left:4px solid var(--marca); line-height:1.3; scroll-margin-top:80px; }
+  .bloque span { font-weight:400; }
+  .card { scroll-margin-top:80px; }
+  header .pill { font-weight:500; }
+  .ok { color:#0f8a45; font-weight:500; } .mal { color:#d92d32; font-weight:500; } .med { color:#b86e00; font-weight:500; }
+  table.t td.ok { background:#e8f7ef; } table.t td.mal { background:#fdeded; } table.t td.med { background:#fff4e2; }
+  table.t th { font-weight:500; }
+  table.t tbody tr:hover td:not(.ok):not(.mal):not(.med) { background:#f6f9fa; }
+  table.t tr.sep td { font-weight:500; background:#eef4f4; color:var(--marca); }
+  .duo .card { border-top:4px solid var(--marca); }
+  .duo .card .valor { font-weight:600; }
+  .duo .lado span:first-child { font-weight:500; }
+  .duo .card .valor.ok, .duo .card .valor.mal, .duo .card .valor.med { font-weight:600; }
+  .nota { color:var(--muted); }
+  .gana { color:var(--marca); font-weight:600; }
+  #veredicto-ref { font-size:14.5px !important; }
+  #resumen { font-size:14px; }
+  #resumen ul { list-style:none; padding:0; margin:0; }
+  #resumen li { margin:8px 0; padding-left:112px; text-indent:-112px; }
+  .eti-res { display:inline-block; width:104px; text-indent:0; text-align:center; font-size:11.5px; padding:1px 0; margin-right:8px;
+    border-radius:999px; background:var(--marca-suave); color:var(--marca); }
+  .eti-res.alerta { background:#fff1e0; color:#a35a00; }
+  details.como { margin-top:12px; font-size:12.5px; color:var(--muted); }
+  details.como summary { cursor:pointer; color:var(--marca); list-style:none; display:inline-flex; align-items:center; gap:6px; user-select:none; }
+  details.como summary::-webkit-details-marker { display:none; }
+  details.como summary::before { content:"?"; display:inline-grid; place-items:center; width:17px; height:17px; border-radius:50%;
+    background:var(--marca-suave); color:var(--marca); font-size:11px; font-weight:600; }
+  details.como[open] summary { margin-bottom:8px; }
+  details.como dl { display:grid; grid-template-columns:max-content 1fr; gap:5px 14px; margin:0; line-height:1.45; }
+  details.como dt { color:var(--text); }
+  details.como dd { margin:0; }
+  .barra-comp { position:sticky; top:0; z-index:5; border-radius:12px; padding:10px 16px; }
+  .indice { display:flex; flex-wrap:wrap; gap:6px; }
+  .indice button { border:0 !important; color:var(--marca) !important; background:var(--marca-suave) !important; border-radius:999px !important;
+    padding:5px 13px !important; font-size:13px !important; }
+  .indice button:hover { background:var(--marca) !important; color:#fff !important; }
+  .barra-comp .info { margin-left:auto; font-size:12.5px; }
+  .rangos button, .barra-comp button { border-radius:999px; padding:4px 12px; }
+  .rangos button.on, .barra-comp button.on, .seg button.on { background:var(--marca); border-color:var(--marca); color:#fff; }
+  .rangos button:hover:not(.on), .barra-comp button:hover:not(.on), .seg button:hover:not(.on) { background:var(--marca-suave); }
+  .seg { border-radius:999px; }
+  .mk .eti { font-weight:600; }
+  .tarj .lbl { font-weight:500; }
+  .tarj .sens { font-weight:400; }
+  .tarj .catn { font-size:13px; font-weight:600; }
+  .lista-sens .nom { font-size:13px; color:var(--text); }
+  .hint { color:var(--muted); font-size:11.5px; margin:8px 2px 0; line-height:1.4; }
+  footer { line-height:1.6; }
+  @media (max-width: 1000px) {
+    main { grid-template-columns: minmax(0,1fr) !important; }
+    #resumen li { padding-left:0; text-indent:0; }
+    .eti-res { width:auto; padding:1px 10px; margin-bottom:2px; }
+  }
   @media (max-width: 900px) {
+    .barra-comp { position:static; }
+    .barra-comp .info { margin-left:0; }
     main.vivo { height:auto; min-height:0; display:flex; flex-direction:column; }
     main.vivo #mapa { position:relative; height:62vh; }
     .flot { position:relative; inset:auto !important; transform:none !important; width:auto !important; margin:10px 10px 0; }
@@ -226,6 +291,7 @@
     </select>
     <h3>Sensores</h3>
     <div class="lista-sens" id="lista-sens"></div>
+    <p class="hint">Toca un círculo del mapa o un sensor de la lista para ver su tarjeta y su gráfico.</p>
   </section>
 
   <div class="flot" id="leyenda">
@@ -247,11 +313,17 @@
         <option value="corr">PM corregido (pm_corr)</option>
       </select>
     </label>
-    <span>Toda la comparación usa <b>promedios horarios</b> (mínimo <span class="min-hora"></span> de 60 minutos con dato),
-      rotulados al <b>fin</b> de la hora: 15:00 = promedio de 14:00 a 15:00 (el dato SINCA «1400» aparece a las 15:00). Hora oficial de Chile.</span>
+    <nav class="indice" id="indice">
+      <button data-ir="sec-resumen">Resumen</button>
+      <button data-ir="bloque-ref">Estación SINCA</button>
+      <button data-ir="bloque-hp">HP30 vs HP44</button>
+      <button data-ir="sec-calidad">Calidad de datos</button>
+    </nav>
+    <span class="info" title="Cada promedio horario necesita al menos ese número de minutos con dato. La hora se rotula al final: 15:00 = promedio de 14:00 a 15:00 (el dato SINCA «1400» aparece a las 15:00).">
+      Promedios horarios (≥ <span class="min-hora"></span> min con dato) · rotulados al fin de la hora · hora de Chile ⓘ</span>
   </div>
 
-  <section class="card ancho">
+  <section class="card ancho" id="sec-resumen">
     <h2>Resumen</h2>
     <div id="resumen">Cargando…</div>
   </section>
@@ -263,13 +335,16 @@
     <h2>¿Qué sensor se parece más a SINCA? (PM2.5 horario)</h2>
     <div id="veredicto-ref" style="font-size:14px;line-height:1.55;margin-bottom:10px">Cargando…</div>
     <div class="tabla-scroll" id="tabla-ref"></div>
-    <div class="nota">
-      Para que la competencia sea justa, se usan solo las horas en que <b>los tres</b> (SINCA, HP44 y HP30) tienen dato.
-      <b>R²</b>: fracción de la variación de la referencia que el sensor sigue (1 = sube y baja igual, aunque esté corrido).
-      <b>CCC de Lin</b>: concordancia; castiga tanto la falta de correlación como el sesgo y la pendiente distinta de 1
-      (1 = idéntico a la referencia; &gt;0,90 se considera aceptable en la práctica, &lt;0,65 pobre).
-      <b>Desfase óptimo</b>: corrimiento de horas con el que el sensor mejor se correlaciona con SINCA; debería ser 0
-      (solo se avisa si el corrimiento mejora r en más de 0,05; si no, la diferencia es ruido. Convención usada: <span id="conv-ref"></span>).
+    <details class="como"><summary>¿Cómo leer esta tabla?</summary><dl>
+      <dt>Horas</dt><dd>Solo cuentan las horas en que los tres (SINCA, HP44 y HP30) tienen dato, para que la competencia sea justa.</dd>
+      <dt>R²</dt><dd>Qué parte de las subidas y bajadas de SINCA sigue el sensor (1 = las sigue todas, aunque marque más o menos).</dd>
+      <dt>CCC de Lin</dt><dd>Concordancia: 1 = idéntico a la referencia. Baja si no se correlacionan, si hay sesgo o si la pendiente no es 1.
+        Sobre 0,90 se considera aceptable; bajo 0,65, pobre.</dd>
+      <dt>Sesgo</dt><dd>Diferencia promedio sensor − SINCA (positivo = el sensor marca más).</dd>
+      <dt>Desfase óptimo</dt><dd>Corrimiento de horas con el que el sensor mejor se correlaciona con SINCA; debería ser 0. Solo se avisa si
+        el corrimiento mejora r en más de 0,05. Convención usada: <span id="conv-ref"></span>.</dd>
+      <dt>Verde</dt><dd>El sensor que sale mejor en ese indicador.</dd>
+    </dl></details>
     </div>
   </section>
 
@@ -309,7 +384,7 @@
   </section>
 
   <!-- ============ BLOQUE 2: HP30 vs HP44 ============ -->
-  <div class="bloque">2 · Comparación HP30 vs HP44 <span>(periodo elegido)</span></div>
+  <div class="bloque" id="bloque-hp">2 · Comparación HP30 vs HP44 <span>(periodo elegido)</span></div>
 
   <div class="barra-comp card">
     <span>Periodo:</span>
@@ -341,13 +416,15 @@
   <section class="card ancho">
     <h2>Concordancia entre equipos (promedios horarios)</h2>
     <div class="tabla-scroll" id="tabla-acuerdo"></div>
-    <div class="nota">
-      Diferencia = HP30 − HP44. <b>Sesgo</b>: diferencia promedio (positivo = HP30 marca más).
-      <b>MAE</b>: error absoluto medio. <b>RMSE</b>: raíz del error cuadrático medio (castiga más los picos).
-      <b>r</b>: correlación de Pearson (1 = suben y bajan juntos); <b>R²</b> = r².
-      <b>CCC Lin</b>: coeficiente de concordancia de Lin (1 = valores idénticos; baja con el sesgo aunque r sea alto). <b>Pendiente/intercepto</b>: recta HP30 = a·HP44 + b
-      (ideal a = 1, b = 0). Cada fila compara solo las horas en que ambos equipos tienen promedio horario válido.
-      <b>Dentro de tolerancia</b>: PM ±5 µg/m³ o ±20 % (lo mayor), temperatura ±1 °C, humedad ±5 %.
+    <details class="como"><summary>¿Cómo leer esta tabla?</summary><dl>
+      <dt>Horas</dt><dd>Horas en que ambos equipos tienen promedio horario válido.</dd>
+      <dt>Sesgo</dt><dd>Diferencia promedio HP30 − HP44 (positivo = HP30 marca más).</dd>
+      <dt>MAE · RMSE</dt><dd>Error absoluto medio y raíz del error cuadrático medio (el RMSE castiga más los picos).</dd>
+      <dt>r · R²</dt><dd>Correlación de Pearson (1 = suben y bajan juntos) y su cuadrado.</dd>
+      <dt>CCC de Lin</dt><dd>1 = valores idénticos; baja con el sesgo aunque r sea alto.</dd>
+      <dt>Pendiente · intercepto</dt><dd>Recta HP30 = a·HP44 + b (ideal a = 1, b = 0).</dd>
+      <dt>Dentro de tolerancia</dt><dd>PM ±5 µg/m³ o ±20 % (lo mayor), temperatura ±1 °C, humedad ±5 %.</dd>
+    </dl></details>
     </div>
   </section>
 
@@ -363,8 +440,9 @@
   </section>
 
   <section class="card">
-    <h2>Completitud por hora (% de minutos con PM2.5 válido)</h2>
+    <h2>Minutos sin PM2.5 por hora</h2>
     <div id="g-comp" class="g"></div>
+    <div class="nota">Barra en cero = hora completa. Una barra alta marca una hora con datos perdidos (60 = hora entera sin datos).</div>
   </section>
   <section class="card">
     <h2>Distribución de promedios horarios</h2>
@@ -378,25 +456,27 @@
       En todos los gráficos de tiempo, una hora sin promedio válido queda en blanco: las líneas nunca unen datos faltantes.</div>
   </section>
 
-  <section class="card ancho">
+  <section class="card ancho" id="sec-calidad">
     <h2>Calidad de los datos crudos (por minuto, periodo elegido)</h2>
     <div class="tabla-scroll" id="tabla-calidad"></div>
-    <div class="nota">
-      <b>Ceros</b>: el firmware antiguo envía 0 cuando el sensor no entrega lectura, así que un 0 puede ser un dato faltante.
-      <b>Valor pegado</b>: tramos de 30 o más filas seguidas con exactamente el mismo valor distinto de 0 (sensor congelado;
-      con aire limpio es normal que el sensor repita el mismo entero varios minutos).
-      <b>Atípicos</b>: valores sobre Q3 + 3×IQR de su propio equipo. <b>Orden PM</b>: filas donde PM1 &gt; PM2.5 o PM2.5 &gt; PM10
-      (físicamente imposible). <b>Intervalo</b>: tiempo entre filas consecutivas (ideal 60 s).
+    <details class="como"><summary>¿Qué significa cada indicador?</summary><dl>
+      <dt>Ceros</dt><dd>El firmware antiguo envía 0 cuando el sensor no entrega lectura, así que un 0 puede ser un dato faltante.</dd>
+      <dt>Valor pegado</dt><dd>30 o más filas seguidas con el mismo valor distinto de 0 (sensor congelado). Con aire limpio es normal que
+        se repita el mismo entero varios minutos.</dd>
+      <dt>Atípicos</dt><dd>Valores sobre Q3 + 3×IQR de su propio equipo.</dd>
+      <dt>Orden PM</dt><dd>Filas donde PM1 &gt; PM2.5 o PM2.5 &gt; PM10 (físicamente imposible).</dd>
+      <dt>Intervalo</dt><dd>Tiempo entre filas consecutivas (ideal 60 s).</dd>
+      <dt>Verde</dt><dd>El equipo que sale mejor en ese indicador.</dd>
+    </dl></details>
     </div>
   </section>
 </main>
 
 <footer>
-  Fuente: Google Sheets «HIRI PRO 44 - Mediciones»: HP44 en la primera pestaña (media y mediana de cada minuto, firmware nuevo),
-  HP30 en la pestaña «HP30_ANTIGUO» (una lectura instantánea por envío, firmware antiguo 0.3.9.8).
-  Para comparar, cada equipo se lleva a promedios horarios (hora de inicio a fin, mínimo 45 de 60 minutos con dato;
-  la fila hh:mm de HP44 es el promedio de hh:mm−1:00 a hh:mm−0:59) y se compara hora a hora, igual que con SINCA. Categorías BUENA/REGULAR/MALA/MUY MALA: las de la pantalla del equipo.
-  Hora de Chile.
+  Fuente: hoja de Google «HIRI PRO 44 - Mediciones» (HP44 en la primera pestaña, media y mediana de cada minuto; HP30 en la
+  pestaña «HP30_ANTIGUO», una lectura instantánea por envío) y PM2.5 horario de la estación SINCA. Colores del mapa: índice de
+  calidad del aire de la US EPA (puntos de corte de PM2.5 de 2024). La comparación usa promedios horarios con al menos 45 de 60
+  minutos con dato, rotulados al fin de la hora. Hora de Chile.
 </footer>
 
 <script>
@@ -409,13 +489,13 @@ const HOJAS = {
 };
 // Equipos. "pestana": nombre de la pestaña (null = la primera). "cols": nombre de cada dato en los títulos de la hoja.
 const EQUIPOS = {
-  hp44: { nombre: "HP44", color: "#1f5fbf", pestana: null, tipo: "minuto",
+  hp44: { nombre: "HP44", color: "#257de0", pestana: null, tipo: "minuto",
     cols: { fecha_utc: "fecha_utc", pm1: "pm1_media", pm1_med: "pm1_mediana", pm25: "pm25_media",
       pm25_med: "pm25_mediana", pm10: "pm10_media", pm10_med: "pm10_mediana",
       pm1_corr: "pm1_corr", pm25_corr: "pm25_corr", pm10_corr: "pm10_corr",
       temp: "temp_sht31_media", temp_med: "temp_sht31_mediana", hum: "hum_sht31_media", hum_med: "hum_sht31_mediana",
       lat: "lat", lon: "lon", sats: "sats", csq: "csq", bat: "bat_v" } },
-  hp30: { nombre: "HP30", color: "#d9480f", pestana: "HP30_ANTIGUO", tipo: "instantaneo",
+  hp30: { nombre: "HP30", color: "#f47230", pestana: "HP30_ANTIGUO", tipo: "instantaneo",
     cols: { fecha_utc: "fecha_utc", pm1: "pm1", pm25: "pm25", pm10: "pm10",
       temp: "temp_sht31", hum: "hum_sht31", lat: "lat", lon: "lon", sats: "sats", csq: "csq", bat: "bat_v" } },
 };
@@ -542,7 +622,7 @@ const ordenadas = clave => [...datos[clave].values()].sort((a, b) => a.ms - b.ms
 function mostrarAvisos(idAviso, claves) {
   const avisos = [];
   const mesActual = isoChile(Date.now()).slice(0, 7);
-  if (!HOJAS[mesActual]) avisos.push(`Falta el ID de la hoja de <b>${mesActual}</b> en la configuración (HOJAS).`);
+  if (!HOJAS[mesActual]) avisos.push(`Falta el ID de la hoja de <strong>${mesActual}</strong> en la configuración (HOJAS).`);
   for (const c of claves) if (errores[c].length) avisos.push("No se pudo leer: " + esc(errores[c].join(" · ")));
   $(idAviso).innerHTML = avisos.join("<br>");
   $(idAviso).style.display = avisos.length ? "block" : "none";
@@ -634,7 +714,12 @@ function serieGrilla(filas, campo, claveFn, ini, fin, prom = 1) {
   }
   return { x, y };
 }
-const cfgPlot = { displayModeBar: false, responsive: true };
+const cfgPlot = { displayModeBar: false, responsive: true, locale: "es" };
+// Tipografía y colores comunes a todos los gráficos (cada gráfico puede sobrescribirlos).
+const _react = Plotly.react.bind(Plotly);
+Plotly.react = (el, data, layout = {}, cfg) => _react(el, data, {
+  font: { family: '"Helvetica Neue", Helvetica, Arial, sans-serif', size: 11, color: "#475467" },
+  hoverlabel: { font: { family: '"Helvetica Neue", Helvetica, Arial, sans-serif', size: 12 } }, ...layout }, cfg);
 // Franjas de categoría de fondo, recortadas al máximo del eje (si llegan a 1000 el eje se estira y las líneas se aplastan).
 function bandas(cortes, ymax, op = 0.1) {
   return cortes.slice(0, -1).map((a, i) => [a, cortes[i + 1], COLORES_CAT[i]]).filter(([a]) => a < ymax)
@@ -731,7 +816,7 @@ function tarjetaHTML(clave, todas, pos) {
   const u = ultimoValido(todas) || {};
   const bat = u.bat == null ? "—" : (u.bat === 0 ? "USB" : `${f(u.bat, 2)} V`);
   const fecha = u.msPM ? `${fmtLargo.format(new Date(u.msPM))} (hora de Chile)` : "Sin datos";
-  const txt = cat ? `<b>${cat[2]}</b> (AQI ${cat[0]}–${cat[1] === Infinity ? "500" : cat[1]}): ${cat[3]}`
+  const txt = cat ? `<span class="catn">${cat[2]}</span> (AQI ${cat[0]}–${cat[1] === Infinity ? "500" : cat[1]}): ${cat[3]}`
     : off ? `Sin datos hace más de ${HORAS_INACTIVO} h.` : "Sin datos de PM2.5 en el periodo.";
   return `<div class="tarj" style="background:${col};color:${tinta}">
     <div class="fila1"><span class="fecha">${fecha}</span><button class="cerrar" data-cerrar title="Cerrar">×</button></div>
@@ -769,7 +854,7 @@ function pintarGrafico(clave, todas) {
   const annotations = [];
   if (prom != null) {
     shapes.push({ type: "line", xref: "paper", x0: 0, x1: 1, y0: prom, y1: prom, line: { color: "#333", width: 1.2, dash: "dash" } });
-    annotations.push({ xref: "paper", x: 1, xanchor: "left", y: prom, text: `<b>${f(prom, usaAqi ? 0 : 1)}</b>`, showarrow: false,
+    annotations.push({ xref: "paper", x: 1, xanchor: "left", y: prom, text: `${f(prom, usaAqi ? 0 : 1)}`, showarrow: false,
       font: { size: 10, color: "#333" }, bgcolor: "rgba(255,255,255,.8)" });
   }
   if (!hayDatos) annotations.push({ xref: "paper", yref: "paper", x: 0.5, y: 0.5, text: "Sin datos en este periodo", showarrow: false, font: { size: 12, color: "#888" } });
@@ -815,7 +900,7 @@ function pintarVivo() {
   }
   $("lista-sens").innerHTML = claves.map(c => `<button data-c="${c}" class="${c === clave ? "on" : ""}">
     <span class="bola" style="background:${info[c].col};color:${tintaSobre(info[c].col)}">${info[c].txt}</span>
-    <span><b>${esc(EQUIPOS[c].nombre)}</b><br><small>${info[c].est.texto}</small></span></button>`).join("");
+    <span><span class="nom">${esc(EQUIPOS[c].nombre)}</span><br><small>${info[c].est.texto}</small></span></button>`).join("");
   const s = info[clave];
   if (!popupCerrado) {
     popup.setLngLat([s.pos.lon, s.pos.lat]).setOffset(offsetsPopup(dx[clave])).setHTML(tarjetaHTML(clave, s.t, s.pos));
@@ -1076,12 +1161,12 @@ function pintarDuo(q44, q30, ac, pares) {
   const lado = (eti, v, c) => `<div class="lado"><span class="${c}">${eti}</span><span>${v}</span></div>`;
   $("duo").innerHTML = `
     <div class="card"><h2>Completitud</h2>
-      ${lado("HP44", `<b class="${cls(1, q44.completitud, .95, .8)}">${pct(q44.completitud)}</b>`, "c44")}
-      ${lado("HP30", `<b class="${cls(1, q30.completitud, .95, .8)}">${pct(q30.completitud)}</b>`, "c30")}
+      ${lado("HP44", `<span class="${cls(1, q44.completitud, .95, .8)}">${pct(q44.completitud)}</span>`, "c44")}
+      ${lado("HP30", `<span class="${cls(1, q30.completitud, .95, .8)}">${pct(q30.completitud)}</span>`, "c30")}
       <div class="det">minutos con PM2.5 válido / minutos de la ventana</div></div>
     <div class="card"><h2>PM2.5 promedio</h2>
-      ${lado("HP44", `<b>${f(p.mediaA, 1)}</b> µg/m³`, "c44")}
-      ${lado("HP30", `<b>${f(p.mediaB, 1)}</b> µg/m³`, "c30")}
+      ${lado("HP44", `${f(p.mediaA, 1)} µg/m³`, "c44")}
+      ${lado("HP30", `${f(p.mediaB, 1)} µg/m³`, "c30")}
       <div class="det">en ${f(p.n)} horas emparejadas · medianas ${f(p.medianaA, 1)} / ${f(p.medianaB, 1)}</div></div>
     <div class="card"><h2>Diferencia PM2.5</h2>
       <div class="valor">${p.sesgo == null ? "—" : (p.sesgo > 0 ? "+" : "") + f(p.sesgo, 1)} <small style="font-size:13px;color:var(--muted)">µg/m³</small></div>
@@ -1095,7 +1180,7 @@ function pintarTablaAcuerdo(ac) {
   const fila = v => {
     const a = ac[v], u = VARS[v].unidad, d = VARS[v].dec;
     const s = x => conSigno(x, d);
-    return `<tr><td><b>${VARS[v].nombre}</b> <span style="color:var(--muted)">${u}</span></td>
+    return `<tr><td>${VARS[v].nombre} <span style="color:var(--muted)">${u}</span></td>
       <td>${f(a.n)}</td><td class="c44">${f(a.mediaA, d)}</td><td class="c30">${f(a.mediaB, d)}</td>
       <td class="c44">${f(a.medianaA, d)}</td><td class="c30">${f(a.medianaB, d)}</td>
       <td>${s(a.sesgo)}</td><td>${f(a.mae, d)}</td><td>${f(a.rmse, d)}</td>
@@ -1109,7 +1194,7 @@ function pintarTablaAcuerdo(ac) {
     <th class="c44">Media HP44</th><th class="c30">Media HP30</th><th class="c44">Mediana HP44</th><th class="c30">Mediana HP30</th>
     <th>Sesgo</th><th>MAE</th><th>RMSE</th><th>r</th><th>R²</th><th>CCC Lin</th><th>Pendiente</th><th>Intercepto</th><th>Dentro de tolerancia</th>
     </tr></thead><tbody>${Object.keys(VARS).map(fila).join("")}</tbody></table>
-    <div class="nota">Promedio horario de la <b>${base}</b> de cada minuto de HP44${base === "corregido" ? " (solo PM; temperatura y humedad usan la media)" : ""}; HP30 con el promedio horario de sus lecturas instantáneas.${cae ? " <b>No hay datos de la opción elegida en esta ventana: se usa la media.</b>" : ""}</div>`;
+    <div class="nota">Promedio horario de la ${base} de cada minuto de HP44${base === "corregido" ? " (solo PM; temperatura y humedad usan la media)" : ""}; HP30 con el promedio horario de sus lecturas instantáneas.${cae ? " No hay datos de la opción elegida en esta ventana: se usa la media." : ""}</div>`;
 }
 
 function pintarTablaCalidad(a, b) {
@@ -1156,17 +1241,17 @@ function pintarResumen(q44, q30, ac, pares, ini, fin) {
   }
   const items = [];
   const masComp = q44.completitud >= q30.completitud ? ["HP44", q44, q30] : ["HP30", q30, q44];
-  items.push(`<b>Completitud:</b> ${masComp[0]} registró ${pct(masComp[1].completitud)} de los minutos y el otro
+  items.push(`<span class="eti-res">Completitud</span>${masComp[0]} registró ${pct(masComp[1].completitud)} de los minutos y el otro
     ${pct(masComp[2].completitud)}. Huecos: HP44 ${f(q44.huecos)} (mayor ${f(q44.mayorHueco)} min), HP30 ${f(q30.huecos)} (mayor ${f(q30.mayorHueco)} min).`);
   if (p.n) {
     const dir = p.sesgo > 0 ? "más alto" : "más bajo";
-    items.push(`<b>PM2.5 (promedios horarios):</b> en ${f(p.n)} horas emparejadas, HP30 marca en promedio ${f(Math.abs(p.sesgo), 1)} µg/m³ ${dir}
+    items.push(`<span class="eti-res">PM2.5 horario</span>en ${f(p.n)} horas emparejadas, HP30 marca en promedio ${f(Math.abs(p.sesgo), 1)} µg/m³ ${dir}
       que HP44 (${f(p.mediaB, 1)} vs ${f(p.mediaA, 1)}; medianas ${f(p.medianaB, 1)} vs ${f(p.medianaA, 1)}).
       Correlación ${calificarR(p.r)} (R² = ${f(p.r == null ? null : p.r * p.r, 2)}), concordancia de Lin ${f(p.ccc, 2)}.
       ${pct(p.tol, 0)} de las horas queda dentro de ±5 µg/m³ / ±20 %.`);
   }
   const t = ac.temp, h = ac.hum;
-  if (t.n) items.push(`<b>Ambiente (SHT31):</b> temperatura con diferencia media ${(t.sesgo > 0 ? "+" : "") + f(t.sesgo, 2)} °C (r = ${f(t.r, 2)});
+  if (t.n) items.push(`<span class="eti-res">Ambiente</span>temperatura con diferencia media ${(t.sesgo > 0 ? "+" : "") + f(t.sesgo, 2)} °C (r = ${f(t.r, 2)});
     humedad ${(h.sesgo > 0 ? "+" : "") + f(h.sesgo, 1)} % (r = ${f(h.r, 2)}). Una diferencia constante suele indicar calibración; si cambia con la hora, ubicación o calor interno del equipo.`);
   const alertas = [];
   if (q30.cerosPM > 0.05) alertas.push(`HP30 tiene ${pct(q30.cerosPM, 0)} de PM2.5 en 0 (en el firmware antiguo suele significar "sin lectura").`);
@@ -1174,7 +1259,7 @@ function pintarResumen(q44, q30, ac, pares, ini, fin) {
   if (q30.pegados > 0.05 || q44.pegados > 0.05) alertas.push(`Hay tramos con el valor pegado (HP44 ${pct(q44.pegados, 0)}, HP30 ${pct(q30.pegados, 0)}).`);
   if (q30.duplicados > 0) alertas.push(`HP30 mandó ${f(q30.duplicados)} veces dos filas en el mismo minuto (su envío no está alineado al reloj).`);
   if (horas < 6) alertas.push(`La ventana tiene solo ${f(horas, 1)} h: los indicadores todavía son poco estables.`);
-  if (alertas.length) items.push(`<b>Alertas:</b> ${alertas.join(" ")}`);
+  if (alertas.length) items.push(`<span class="eti-res alerta">Alertas</span>${alertas.join(" ")}`);
   $("resumen").innerHTML = `<ul>${items.map(i => `<li>${i}</li>`).join("")}</ul>`;
 }
 
@@ -1234,13 +1319,13 @@ function pintarGraficosComp(f44, f30, ac, ini, fin) {
     const desdeH = Math.max(h * 3600e3, ini), hastaH = Math.min((h + 1) * 3600e3, fin);
     const esperados = Math.max(1, Math.round((hastaH - desdeH) / 60000));
     X.push(finHora(h * 3600e3));
-    Y4.push(Math.min(100, 100 * ((c4.get(h)?.size) || 0) / esperados));
-    Y3.push(Math.min(100, 100 * ((c3.get(h)?.size) || 0) / esperados));
+    Y4.push(Math.max(0, esperados - ((c4.get(h)?.size) || 0)));
+    Y3.push(Math.max(0, esperados - ((c3.get(h)?.size) || 0)));
   }
   Plotly.react("g-comp", [
-    { x: X, y: Y4, type: "bar", name: "HP44", marker: { color: EQUIPOS.hp44.color } },
-    { x: X, y: Y3, type: "bar", name: "HP30", marker: { color: EQUIPOS.hp30.color } },
-  ], { barmode: "group", margin: { t: 6, b: 30, l: 40, r: 10 }, yaxis: { range: [0, 105], ticksuffix: " %" },
+    { x: X, y: Y4, type: "bar", name: "HP44", marker: { color: EQUIPOS.hp44.color }, hovertemplate: "%{y} min sin dato<extra>HP44</extra>" },
+    { x: X, y: Y3, type: "bar", name: "HP30", marker: { color: EQUIPOS.hp30.color }, hovertemplate: "%{y} min sin dato<extra>HP30</extra>" },
+  ], { barmode: "group", margin: { t: 6, b: 30, l: 40, r: 10 }, yaxis: { range: [0, Math.max(10, ...Y4, ...Y3) * 1.1], title: { text: "minutos sin dato" } },
     xaxis: { type: "date" }, legend: { orientation: "h", y: 1.12, x: 0 }, bargap: 0.15 }, cfgPlot);
 
   // distribución
@@ -1251,7 +1336,7 @@ function pintarGraficosComp(f44, f30, ac, ini, fin) {
 
   // diferencia en el tiempo
   const sd = gH(new Map(a.horas.map((h, i) => [h, a.D[i]])));
-  Plotly.react("g-dif", [{ ...sd, type: "scatter", mode: "lines+markers", marker: { size: 6, color: "#1d2330" }, name: "HP30 − HP44", line: { color: "#1d2330", width: 1.3 }, connectgaps: false }],
+  Plotly.react("g-dif", [{ ...sd, type: "scatter", mode: "lines+markers", marker: { size: 6, color: "#17706b" }, name: "HP30 − HP44", line: { color: "#17706b", width: 1.5 }, connectgaps: false }],
     { margin: { t: 6, b: 30, l: 45, r: 10 }, xaxis: { type: "date", range: rangoX }, showlegend: false,
       yaxis: { title: { text: V.unidad }, zeroline: true },
       shapes: [{ type: "line", xref: "paper", x0: 0, x1: 1, y0: 0, y1: 0, line: { color: "#9aa0a6", width: 1 } }] }, cfgPlot);
@@ -1287,7 +1372,7 @@ function pintarReferencia() {
     const N = k => EQUIPOS[k].nombre;
     const sg = x => (x > 0 ? "+" : "") + f(x, 1);
     const masR2 = c[g].r2 >= c[o].r2;
-    ver = `<b>${N(g)} se parece más a la referencia</b> en ${f(horas.length)} horas comunes:
+    ver = `<span class="gana">${N(g)} se parece más a la referencia</span> en ${f(horas.length)} horas comunes:
       concordancia de Lin ${f(c[g].ccc, 2)} contra ${f(c[o].ccc, 2)} de ${N(o)}.
       ${masR2 ? `También sigue mejor sus subidas y bajadas (R² ${f(c[g].r2, 2)} vs ${f(c[o].r2, 2)}).`
               : `Pero ${N(o)} sigue mejor sus subidas y bajadas (R² ${f(c[o].r2, 2)} vs ${f(c[g].r2, 2)}): su problema es el nivel, no la forma.`}
@@ -1297,7 +1382,7 @@ function pintarReferencia() {
     const malDesfase = ["hp44", "hp30"].filter(k => lag[k] && lag[k].claro);
     if (malDesfase.length) ver += `<br><span class="med">Aviso:</span> ${malDesfase.map(k => `${N(k)} correlaciona claramente mejor con SINCA corrido ${lag[k].lag > 0 ? "+" : ""}${lag[k].lag} h (r ${f(lag[k].r, 2)} vs ${f(lag[k].r0, 2)})`).join("; ")}. Si ambos coinciden, revisar la hora de la referencia.`;
   }
-  $("veredicto-ref").innerHTML = ver + `<div class="nota">HP44 usa su <b>${base}</b> de cada minuto (selector de arriba). Horas SINCA: ${estados}.</div>`;
+  $("veredicto-ref").innerHTML = ver + `<div class="nota">HP44 usa su ${base} de cada minuto (selector de arriba). Horas SINCA: ${estados}.</div>`;
 
   // tabla
   const s = x => conSigno(x, 1);
@@ -1310,12 +1395,12 @@ function pintarReferencia() {
   const fila = (nombre, k, x, cc, dl) => `<tr><td>${nombre}</td><td>${f(cc.n)}</td><td>${f(cc.mx, 1)}</td><td>${f(cc.my, 1)}</td>
     <td class="${k ? mejor(k, "sesgo", false) : ""}">${s(cc.sesgo)}</td><td class="${k ? mejor(k, "mae", false) : ""}">${f(cc.mae, 1)}</td>
     <td class="${k ? mejor(k, "rmse", false) : ""}">${f(cc.rmse, 1)}</td><td>${f(cc.r, 3)}</td>
-    <td class="${k ? mejor(k, "r2") : ""}"><b>${f(cc.r2, 3)}</b></td><td class="${k ? mejor(k, "ccc") : ""}"><b>${f(cc.ccc, 3)}</b></td>
+    <td class="${k ? mejor(k, "r2") : ""}">${f(cc.r2, 3)}</td><td class="${k ? mejor(k, "ccc") : ""}">${f(cc.ccc, 3)}</td>
     <td>${f(cc.a, 2)}</td><td>${s(cc.b)}</td><td>${dl ? `${dl.lag > 0 ? "+" : ""}${dl.lag} h${dl.lag !== 0 ? ` <span style="color:var(--muted)">(r ${f(dl.r, 2)} vs ${f(dl.r0, 2)} sin desfase)</span>` : ""}` : "—"}</td></tr>`;
   $("tabla-ref").innerHTML = `<table class="t"><thead><tr><th>Comparación (y vs x)</th><th>Horas</th><th>Media x</th><th>Media y</th>
     <th>Sesgo y−x</th><th>MAE</th><th>RMSE</th><th>r</th><th>R²</th><th>CCC Lin</th><th>Pendiente</th><th>Intercepto</th><th>Desfase óptimo</th></tr></thead><tbody>
-    ${fila(`<span class="c44"><b>HP44</b></span> vs SINCA`, "hp44", R, c.hp44, lag.hp44)}
-    ${fila(`<span class="c30"><b>HP30</b></span> vs SINCA`, "hp30", R, c.hp30, lag.hp30)}
+    ${fila(`<span class="c44">HP44</span> vs SINCA`, "hp44", R, c.hp44, lag.hp44)}
+    ${fila(`<span class="c30">HP30</span> vs SINCA`, "hp30", R, c.hp30, lag.hp30)}
     ${fila(`HP30 vs HP44 (entre sensores, horario)`, null, A, c.entre, null)}
     </tbody></table><div class="nota">En verde, el sensor que sale mejor frente a SINCA en cada indicador.
     Pendiente/intercepto: recta y = a·x + b (ideal a = 1, b = 0).</div>`;
@@ -1342,8 +1427,8 @@ function pintarReferencia() {
   }
   const ymaxR = Math.max(10, maxDe([YR, Y4, Y3])) * 1.12;
   Plotly.react("g-ref-serie", [
-    { x: X, y: YR, name: "SINCA", type: "scatter", mode: "lines+markers", line: { color: "#1d2330", width: 2, dash: "dash" },
-      marker: { size: 7, symbol: "diamond", color: "#1d2330" }, connectgaps: false, customdata: TR,
+    { x: X, y: YR, name: "SINCA", type: "scatter", mode: "lines+markers", line: { color: "#334155", width: 2, dash: "dash" },
+      marker: { size: 7, symbol: "diamond", color: "#334155" }, connectgaps: false, customdata: TR,
       hovertemplate: "SINCA %{y} (%{customdata})<extra></extra>" },
     { x: X, y: Y4, name: "HP44", type: "scatter", mode: "lines+markers", line: { color: EQUIPOS.hp44.color, width: 1.6 }, marker: { size: 5 }, connectgaps: false },
     { x: X, y: Y3, name: "HP30", type: "scatter", mode: "lines+markers", line: { color: EQUIPOS.hp30.color, width: 1.6 }, marker: { size: 5 }, connectgaps: false },
@@ -1369,7 +1454,7 @@ function pintarReferencia() {
   const XH = porHd.map((_, i) => String(i).padStart(2, "0"));
   const pm = k => porHd.map(x => x[k].length ? media(x[k]) : null);
   Plotly.react("g-ref-perfil", [
-    { x: XH, y: pm("r"), name: "SINCA", type: "scatter", mode: "lines+markers", line: { color: "#1d2330", width: 2, dash: "dash" }, marker: { symbol: "diamond", size: 7 }, connectgaps: false },
+    { x: XH, y: pm("r"), name: "SINCA", type: "scatter", mode: "lines+markers", line: { color: "#334155", width: 2, dash: "dash" }, marker: { symbol: "diamond", size: 7 }, connectgaps: false },
     { x: XH, y: pm("a"), name: "HP44", type: "scatter", mode: "lines+markers", line: { color: EQUIPOS.hp44.color, width: 1.8 }, connectgaps: false },
     { x: XH, y: pm("b"), name: "HP30", type: "scatter", mode: "lines+markers", line: { color: EQUIPOS.hp30.color, width: 1.8 }, connectgaps: false },
   ], { margin: { t: 6, b: 45, l: 45, r: 10 }, legend: { orientation: "h", y: 1.14, x: 0 }, hovermode: "x unified",
@@ -1387,14 +1472,14 @@ function pintarReferencia() {
   const etD = D.map(x => x.d.slice(8, 10) + "/" + x.d.slice(5, 7));
   const barra = (k, nombre, color) => ({ x: etD, y: D.map(x => x[k].ok ? x[k].v : null), name: nombre, type: "bar", marker: { color },
     text: D.map(x => x[k].ok ? f(x[k].v, 1) : ""), textposition: "outside", hovertemplate: `${nombre} %{y:.1f} µg/m³<extra></extra>` });
-  Plotly.react("g-ref-dia", [barra("r", "SINCA", "#1d2330"), barra("a", "HP44", EQUIPOS.hp44.color), barra("b", "HP30", EQUIPOS.hp30.color)],
+  Plotly.react("g-ref-dia", [barra("r", "SINCA", "#334155"), barra("a", "HP44", EQUIPOS.hp44.color), barra("b", "HP30", EQUIPOS.hp30.color)],
     { barmode: "group", margin: { t: 16, b: 30, l: 45, r: 10 }, legend: { orientation: "h", y: 1.14, x: 0 },
       yaxis: { rangemode: "tozero", title: { text: "µg/m³ (promedio 24 h)" } } }, cfgPlot);
   const celda = x => x.v == null ? "—" : x.ok ? f(x.v, 1) : `(${f(x.v, 1)})`;
   const dif = (x, r) => x.ok && r.ok ? conSigno(x.v - r.v, 1) : "—";
   $("tabla-dia").innerHTML = `<table class="t"><thead><tr><th>Día</th><th>SINCA</th><th>Horas</th><th class="c44">HP44</th><th>Horas</th>
     <th class="c30">HP30</th><th>Horas</th><th class="c44">HP44 − SINCA</th><th class="c30">HP30 − SINCA</th><th>HP30 − HP44</th></tr></thead><tbody>
-    ${D.map(x => `<tr><td>${x.d.slice(8, 10)}/${x.d.slice(5, 7)}/${x.d.slice(0, 4)}</td><td><b>${celda(x.r)}</b></td><td>${x.r.n}</td>
+    ${D.map(x => `<tr><td>${x.d.slice(8, 10)}/${x.d.slice(5, 7)}/${x.d.slice(0, 4)}</td><td>${celda(x.r)}</td><td>${x.r.n}</td>
       <td class="c44">${celda(x.a)}</td><td>${x.a.n}</td><td class="c30">${celda(x.b)}</td><td>${x.b.n}</td>
       <td>${dif(x.a, x.r)}</td><td>${dif(x.b, x.r)}</td><td>${dif(x.b, x.a)}</td></tr>`).join("")}</tbody></table>`;
 }
@@ -1439,6 +1524,7 @@ $("sel-var").addEventListener("click", e => {
   varComp = b.dataset.v; refrescar();
 });
 $("sel-base").addEventListener("change", refrescar);
+$("indice").addEventListener("click", e => { const b = e.target.closest("button[data-ir]"); if (b) $(b.dataset.ir).scrollIntoView({ behavior: "smooth", block: "start" }); });
 $("var-vivo").addEventListener("click", e => {
   const b = e.target.closest("button"); if (!b) return;
   document.querySelectorAll("#var-vivo button").forEach(x => x.classList.toggle("on", x === b));
