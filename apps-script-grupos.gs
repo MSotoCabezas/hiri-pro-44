@@ -4,7 +4,7 @@
 //           correo: uno o varios, separados por coma. Lo escribe solo el dueño en la planilla; la página nunca lo ve.
 //           subgrupos (opcional): "Grupo A: hp30,hp27; Grupo B: hp44,hp29". Cada sensor va en un solo subgrupo.
 //   CONFIG: clave_edicion (para crear o editar grupos desde la página)
-//   HOJAS:  mes (AAAA-MM) | id de la planilla de datos de ese mes
+//   HOJAS:  mes (AAAA-MM) | id de la planilla de datos de ese mes (si hay más de una, separadas por coma)
 // Reporte: todos los días entre 12:15 y 12:45 (hora de Chile) resume de 12:00 de ayer a 12:00 de hoy.
 // Se espera hasta pasado 12:15 porque HP44 y HP29 envían sus datos en bloques cada 15 minutos.
 
@@ -204,7 +204,8 @@ function resumen(clave, ini, fin) {
       const ultima = h.getLastRow(), nCol = h.getLastColumn();
       if (ultima < 2) continue;
       const cab = h.getRange(1, 1, 1, nCol).getDisplayValues()[0].map(s => s.trim());
-      const iF = cab.indexOf("fecha_utc"), iP = cab.indexOf(eq.pm25), iT = cab.indexOf(eq.temp), iH = cab.indexOf(eq.hum);
+      const iF = cab.indexOf("fecha_utc"), col = k => { const i = cab.indexOf(eq[k]); return i < 0 ? cab.indexOf(EQUIPOS.hp30[k]) : i; },
+        iP = col("pm25"), iT = col("temp"), iH = col("hum");   // los de versión antigua llevan los títulos del HP30
       if (iF < 0 || iP < 0) { errores.push("faltan columnas"); continue; }
       const desde = Math.max(2, ultima - FILAS_A_LEER + 1);
       const filas = h.getRange(desde, 1, ultima - desde + 1, nCol).getDisplayValues();
@@ -235,7 +236,7 @@ function hojasEntre(ini, fin) {
   const mapa = {};
   if (h) h.getDataRange().getDisplayValues().slice(1).forEach(r => { if (r[0].trim() && r[1].trim()) mapa[r[0].trim()] = r[1].trim(); });
   const meses = [...new Set([ini, fin].map(d => Utilities.formatDate(d, TZ, "yyyy-MM")))];
-  return [...new Set(meses.map(m => mapa[m]).filter(Boolean))];
+  return [...new Set(meses.flatMap(m => (mapa[m] || "").split(",").map(s => s.trim())).filter(Boolean))];
 }
 
 // Revisión sin enviar: muestra en el registro el resumen de cada equipo (últimas 24 h hasta la última hora en punto).
