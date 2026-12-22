@@ -2,6 +2,7 @@
 // Planilla propia con tres pestañas, que crea configurar():
 //   GRUPOS: grupo | equipos (hp44,hp29,...) | correo | activo (SI/NO)
 //           correo: uno o varios, separados por coma. Lo escribe solo el dueño en la planilla; la página nunca lo ve.
+//           subgrupos (opcional): "Grupo A: hp30,hp27; Grupo B: hp44,hp29". Cada sensor va en un solo subgrupo.
 //   CONFIG: clave_edicion (para crear o editar grupos desde la página)
 //   HOJAS:  mes (AAAA-MM) | id de la planilla de datos de ese mes
 // Reporte: todos los días entre 12:15 y 12:45 (hora de Chile) resume de 12:00 de ayer a 12:00 de hoy.
@@ -16,6 +17,10 @@ const EQUIPOS = {
   hp30: { nombre: "HP30", pestana: "HP30_ANTIGUO", pm25: "pm25", temp: "temp_sht31", hum: "hum_sht31" },
   hp29: { nombre: "HP29", pestana: "HP29", pm25: "pm25_media", temp: "temp_sht31_media", hum: "hum_sht31_media" },
 };
+// Los demás equipos (los que registra HIRI PRO Connect) escriben en su pestaña HP<número>, con los mismos títulos que HP29.
+const esEquipo = c => /^hp[1-9]\d{0,5}$/.test(c);
+const equipoDe = c => EQUIPOS[c] || { ...EQUIPOS.hp29, nombre: c.toUpperCase(), pestana: c.toUpperCase() };
+const NOMBRE_OK = /^[\p{L}\p{N} _-]{1,30}$/u;
 const FILAS_A_LEER = 4000;   // filas del final de cada pestaña (24 h = 1440 minutos)
 
 // ---------- Instalación: ejecutar una vez desde el editor ----------
@@ -52,7 +57,7 @@ function configurar() {
 
 // ---------- Web: la página lee y edita los grupos ----------
 function doGet() {
-  return json({ ok: true, grupos: leerGrupos().map(g => ({ grupo: g.grupo, equipos: g.equipos })) });
+  return json({ ok: true, subgrupos: true, grupos: leerGrupos().map(g => ({ grupo: g.grupo, equipos: g.equipos, subgrupos: g.subgrupos })) });
 }
 function doPost(e) {
   const lock = LockService.getScriptLock();
@@ -63,7 +68,7 @@ function doPost(e) {
     if (!clave) return json({ ok: false, error: "Falta definir clave_edicion en la pestaña CONFIG." });
     if (String(p.clave || "") !== clave) return json({ ok: false, error: "Clave incorrecta." });
     const nombre = String(p.grupo || "").trim();
-    if (!/^[\p{L}\p{N} _-]{1,30}$/u.test(nombre)) return json({ ok: false, error: "Nombre de grupo no válido (máximo 30 letras, números, espacios, - o _)." });
+    if (!NOMBRE_OK.test(nombre)) return json({ ok: false, error: "Nombre de grupo no válido (máximo 30 letras, números, espacios, - o _)." });
     const h = libro().getSheetByName("GRUPOS");
     const datos = h.getDataRange().getValues();
     const buscar = n => datos.findIndex((r, i) => i > 0 && String(r[0]).trim().toLowerCase() === n.toLowerCase());
@@ -73,12 +78,31 @@ function doPost(e) {
       if (i > 0) h.deleteRow(i + 1);
       return json({ ok: true });
     }
-    const equipos = (p.equipos || []).filter(c => EQUIPOS[c]);
+    const equipos = [...new Set((p.equipos || []).filter(esEquipo))];
     if (!equipos.length) return json({ ok: false, error: "Elige al menos un sensor." });
     const otro = buscar(nombre);
     if (otro > 0 && otro !== i) return json({ ok: false, error: "Ya existe un grupo con ese nombre." });
-    if (i > 0) h.getRange(i + 1, 1, 1, 2).setValues([[nombre, equipos.join(",")]]);
-    else h.appendRow([nombre, equipos.join(","), Session.getEffectiveUser().getEmail(), "SI"]);   // por defecto, al dueño
+    let subs = null;   // null: la página no los mandó y se dejan como están
+    if (Array.isArray(p.subgrupos)) {
+      const vistos = new Set(), nombres = new Set();
+      subs = [];
+      for (const s of p.subgrupos) {
+        const n = String(s.nombre || "").trim(), eq = (s.equipos || []).filter(c => equipos.includes(c));
+        if (!NOMBRE_OK.test(n)) return json({ ok: false, error: "Nombre de subgrupo no válido (máximo 30 letras, números, espacios, - o _)." });
+        if (nombres.has(n.toLowerCase())) return json({ ok: false, error: `El subgrupo "${n}" está repetido.` });
+        if (!eq.length) return json({ ok: false, error: `Elige al menos un sensor para el subgrupo "${n}".` });
+        if (eq.some(c => vistos.has(c))) return json({ ok: false, error: "Un sensor no puede estar en dos subgrupos." });
+        eq.forEach(c => vistos.add(c)); nombres.add(n.toLowerCase()); subs.push(`${n}: ${eq.join(",")}`);
+      }
+    }
+    let fila = i + 1;
+    if (i > 0) h.getRange(fila, 1, 1, 2).setValues([[nombre, equipos.join(",")]]);
+    else { h.appendRow([nombre, equipos.join(","), Session.getEffectiveUser().getEmail(), "SI"]); fila = h.getLastRow(); }   // por defecto, al dueño
+    if (subs) {
+      let col = datos[0].findIndex(t => String(t).trim() === "subgrupos") + 1;
+      if (!col && subs.length) { col = datos[0].length + 1; h.getRange(1, col).setValue("subgrupos").setFontWeight("bold"); }
+      if (col) h.getRange(fila, col).setValue(subs.join("; "));
+    }
     return json({ ok: true });
   } finally { lock.releaseLock(); }
 }
@@ -87,12 +111,24 @@ const json = o => ContentService.createTextOutput(JSON.stringify(o)).setMimeType
 function leerGrupos() {
   const h = libro().getSheetByName("GRUPOS");
   if (!h) return [];
-  return h.getDataRange().getDisplayValues().slice(1).filter(r => r[0].trim()).map(r => ({
+  const filas = h.getDataRange().getDisplayValues(), iS = filas[0].findIndex(t => t.trim() === "subgrupos");
+  const lista = txt => [...new Set(txt.split(",").map(s => s.trim().toLowerCase()).filter(esEquipo))];
+  // "Grupo A: hp30,hp27; Grupo B: hp44" -> solo sensores que estén en el grupo
+  const subs = (txt, equipos) => txt.split(";").map(s => { const [n, eq] = s.split(":");
+    return { nombre: n.trim(), equipos: lista(eq || "").filter(c => equipos.includes(c)) }; }).filter(s => s.nombre && s.equipos.length);
+  return filas.slice(1).filter(r => r[0].trim()).map(r => ({
     grupo: r[0].trim(),
-    equipos: r[1].split(",").map(s => s.trim().toLowerCase()).filter(c => EQUIPOS[c]),
+    equipos: lista(r[1]),
+    subgrupos: iS < 0 ? [] : subs(r[iS], lista(r[1])),
     correos: (r[2] || "").split(",").map(s => s.trim()).filter(s => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(s)),
     activo: (r[3] || "").trim().toUpperCase() !== "NO",
   }));
+}
+// Sensores del grupo ordenados por subgrupo; los que no están en ninguno van al final.
+function enBloques(g) {
+  if (!g.subgrupos.length) return [{ titulo: "", equipos: g.equipos }];
+  const resto = g.equipos.filter(c => !g.subgrupos.some(s => s.equipos.includes(c)));
+  return g.subgrupos.map(s => ({ titulo: s.nombre, equipos: s.equipos })).concat(resto.length ? [{ titulo: "Sin subgrupo", equipos: resto }] : []);
 }
 function config(nombre) {
   const h = libro().getSheetByName("CONFIG");
@@ -114,15 +150,16 @@ function enviarReportes(ini, fin) {
   const grupos = leerGrupos().filter(g => g.activo && g.equipos.length && g.correos.length);
   const cache = {}, f = d => Utilities.formatDate(d, TZ, "dd/MM HH:mm");
   for (const g of grupos) {
-    const filas = g.equipos.map(c => ({ c, s: cache[c] || (cache[c] = resumen(c, ini, fin)) }));
+    const filas = enBloques(g).flatMap(b => b.equipos.map((c, k) => ({ c, titulo: k ? "" : b.titulo, s: cache[c] || (cache[c] = resumen(c, ini, fin)) })));
     const color = p => p >= 90 ? "#12a150" : p >= 75 ? "#e08a00" : "#e5484d";
     const td = 'style="padding:6px 10px;border-bottom:1px solid #e5e7eb;text-align:right"';
-    const tabla = filas.map(({ c, s }) => {
+    const tabla = filas.map(({ c, titulo, s }) => {
       const pct = Math.round(100 * s.minutos / 1440);
-      return `<tr><td style="padding:6px 10px;border-bottom:1px solid #e5e7eb">${EQUIPOS[c].nombre}</td>
+      return (titulo ? `<tr><td colspan="6" style="padding:10px 10px 4px;color:#17706b;font-size:13px">${titulo}</td></tr>` : "") +
+        `<tr><td style="padding:6px 10px;border-bottom:1px solid #e5e7eb">${equipoDe(c).nombre}</td>
         <td ${td}>${s.minutos}/1440</td><td ${td}><span style="color:${color(pct)}">${pct} %</span></td>
         <td ${td}>${num(s.pm25, 1)}</td><td ${td}>${num(s.temp, 1)}</td><td ${td}>${num(s.hum, 0)}</td></tr>` +
-        (s.error ? `<tr><td colspan="6" style="padding:4px 10px;color:#e5484d;font-size:12px">${EQUIPOS[c].nombre}: ${s.error}</td></tr>` : "");
+        (s.error ? `<tr><td colspan="6" style="padding:4px 10px;color:#e5484d;font-size:12px">${equipoDe(c).nombre}: ${s.error}</td></tr>` : "");
     }).join("");
     const th = 'style="padding:6px 10px;text-align:right;color:#555;font-weight:normal;border-bottom:2px solid #17706b"';
     const html = `<div style="font-family:Helvetica,Arial,sans-serif;color:#1f2937;max-width:640px">
@@ -135,8 +172,8 @@ function enviarReportes(ini, fin) {
       </table>
       <p style="margin:14px 0 0;font-size:12px;color:#777">Valores crudos de cada minuto. Se esperan 1440 minutos en 24 h.
         <a href="https://msotocabezas.github.io/hiri-pro-44/" style="color:#17706b">Ver el mapa en vivo</a></p></div>`;
-    const texto = `HIRI PRO · grupo ${g.grupo}\nPromedios del ${f(ini)} al ${f(fin)} (hora de Chile)\n\n` + filas.map(({ c, s }) =>
-      `${EQUIPOS[c].nombre}: ${s.minutos}/1440 datos (${Math.round(100 * s.minutos / 1440)} %) · PM2.5 ${num(s.pm25, 1)} µg/m³ · T ${num(s.temp, 1)} °C · HR ${num(s.hum, 0)} %`).join("\n");
+    const texto = `HIRI PRO · grupo ${g.grupo}\nPromedios del ${f(ini)} al ${f(fin)} (hora de Chile)\n\n` + filas.map(({ c, titulo, s }) =>
+      `${titulo ? titulo + "\n" : ""}${equipoDe(c).nombre}: ${s.minutos}/1440 datos (${Math.round(100 * s.minutos / 1440)} %) · PM2.5 ${num(s.pm25, 1)} µg/m³ · T ${num(s.temp, 1)} °C · HR ${num(s.hum, 0)} %`).join("\n");
     const asunto = `HIRI PRO · ${g.grupo} · ${Utilities.formatDate(fin, TZ, "dd/MM")}`;
     let estado = "enviado";
     try { MailApp.sendEmail({ to: g.correos.join(","), subject: asunto, body: texto, htmlBody: html, name: "HIRI PRO" }); }
@@ -158,7 +195,7 @@ const num = (v, d) => v == null ? "—" : v.toFixed(d).replace(".", ",");
 
 // Minutos con PM2.5 y promedios de PM2.5, temperatura y humedad de un equipo entre ini y fin (fecha_utc).
 function resumen(clave, ini, fin) {
-  const eq = EQUIPOS[clave], porMin = {}, errores = [];
+  const eq = equipoDe(clave), porMin = {}, errores = [];
   for (const id of hojasEntre(ini, fin)) {
     try {
       const ss = SpreadsheetApp.openById(id);
