@@ -512,6 +512,7 @@
       <button data-h="ref" id="btn-ref" class="oculto">Periodo SINCA</button>
     </span>
     <span id="ventana-comp"></span>
+    <a id="otro-test"></a>
   </div>
 
   <section class="duo" id="duo"></section>
@@ -595,12 +596,13 @@
 
 <script>
 // ===================== CONFIGURACIÓN =====================
-// Un archivo de Google Sheets por mes. Al empezar un mes nuevo agrega aquí su ID
-// (está en la URL: docs.google.com/spreadsheets/d/<ID>/edit). Compartido como
+// Archivo de Google Sheets de cada mes (el ID está en la URL: docs.google.com/spreadsheets/d/<ID>/edit). Compartido como
 // "Cualquier persona con el enlace: Lector". HP30 se lee de la pestaña HP30_ANTIGUO del mismo archivo.
-const HOJAS = {
-  "2026-12": "1UkMZR-fa1tvm1yXvDQWCZFLMsyE575j6MraSK2qdVmA",
-};
+// El test del 22-12-2026 al 31-01-2027 usa un solo archivo. Desde febrero el script crea uno por mes: agregar aquí su ID.
+// La prueba anterior (hasta el 22-12-2026) se ve con ?test=anterior.
+const HOJA_TEST = "1Cg487uB-MA4QlwQ_-f82RLanZYYRcjjPZJVWhwfH5h8", HOJA_ANTERIOR = "1UkMZR-fa1tvm1yXvDQWCZFLMsyE575j6MraSK2qdVmA";
+const ES_ANTERIOR = new URLSearchParams(location.search).get("test") === "anterior";
+const HOJAS = ES_ANTERIOR ? { "2026-12": HOJA_ANTERIOR } : { "2026-12": HOJA_TEST, "2027-01": HOJA_TEST };
 // Equipos. "envioMin": cada cuántos minutos envía (HP44 y HP29 mandan un bloque con los datos de cada minuto cada 15 min).
 // "pestana": nombre de la pestaña (null = la primera). "cols": nombre de cada dato en los títulos de la hoja.
 const EQUIPOS = {
@@ -620,10 +622,11 @@ EQUIPOS.hp29.cols = EQUIPOS.hp44.cols;
 EQUIPOS.hp29.id = "29";
 // Los demás equipos se agregan solos: la app HIRI PRO Connect los anota en la pestaña EQUIPOS de esta hoja, y la página
 // la revisa en cada actualización. Los datos de cada uno están en su pestaña HP<número>.
-const HOJA_EQUIPOS = "1UkMZR-fa1tvm1yXvDQWCZFLMsyE575j6MraSK2qdVmA";
+const HOJA_EQUIPOS = HOJA_ANTERIOR;   // la lista de equipos sigue en el archivo original
 const COLORES_NUEVOS = ["#0f9d8a", "#d6336c", "#8a6d00", "#3b5bdb", "#a0522d", "#2b8a3e"];
-// La versión antigua (0.3.9.8) puesta con la app manda una lectura instantánea por minuto en las columnas "_media", sin medianas.
-const COLS_ANTIGUO = Object.fromEntries(Object.entries(EQUIPOS.hp44.cols).filter(([c]) => !/_(med|corr)$/.test(c)));
+// La versión antigua (0.3.9.8) puesta con la app manda una lectura instantánea por minuto, sin medianas.
+// Desde el test del 22-12-2026 su pestaña tiene los mismos títulos que HP30_ANTIGUO; en la prueba anterior iba en las columnas "_media".
+const COLS_ANTIGUO = !ES_ANTERIOR ? EQUIPOS.hp30.cols : Object.fromEntries(Object.entries(EQUIPOS.hp44.cols).filter(([c]) => !/_(med|corr)$/.test(c)));
 // Grupos de sensores: Apps Script "HIRI PRO - Grupos y reportes" (cuenta msotocabezas), publicado como aplicación web.
 // Lee y guarda los grupos de la pestaña GRUPOS; el mismo script manda el reporte diario por correo.
 const GRUPOS_URL = "https://script.google.com/macros/s/AKfycbyNWHl8qxMINSu2kgYZKfoYnWK9YeptyLlZkQzMZl91FtAfZqUxCfB3u0WsWwvliVg7lg/exec";
@@ -635,7 +638,9 @@ const umbralAtraso = clave => { const e = EQUIPOS[clave].envioMin || 1; return e
 const HORAS_INACTIVO = 2;    // horas sin dato para pasar a "Inactivo"
 const HUECO_MIN = 3;         // más de 3 min seguidos sin dato = "hueco" en la tabla de completitud (los gráficos cortan en cualquier minuto faltante)
 // Inicio de la comparación (HP30 empezó a copiar a la hoja el 14-12-2026 23:38 hora de Chile = 02:38 UTC).
-const INICIO_COMPARACION_UTC = Date.UTC(2026, 11, 15, 2, 38);
+// El test nuevo empieza el 22-12-2026 a las 15:45 hora de Chile = 18:45 UTC (TEST_DESDE en el script de la hoja).
+const INICIO_TEST_UTC = Date.UTC(2026, 11, 22, 18, 45);
+const INICIO_COMPARACION_UTC = ES_ANTERIOR ? Date.UTC(2026, 11, 15, 2, 38) : INICIO_TEST_UTC;
 // Base de HP44: mediana de 943 lecturas GPS detenido en "Copia de HIRI PRO 44 - Mediciones" (11-12 y 12-12-2026).
 const UBICACION_LAB = { lat: -35.442459, lon: -71.686066, nombre: "la base del equipo" };
 const TZ = "America/Santiago";
@@ -711,7 +716,7 @@ const pct = (v, d = 1) => v == null || !isFinite(v) ? "—" : f(v * 100, d) + " 
 
 // ---------------------- Lectura de la hoja ----------------------
 async function gviz(hojaId, pestana, tq) {
-  let url = `https://docs.google.com/spreadsheets/d/${hojaId}/gviz/tq?tqx=out:json&tq=` + encodeURIComponent(tq);
+  let url = `https://docs.google.com/spreadsheets/d/${hojaId}/gviz/tq?tqx=out:json&headers=1&tq=` + encodeURIComponent(tq);
   if (pestana) url += "&sheet=" + encodeURIComponent(pestana);
   const r = await fetch(url, { cache: "no-store" });
   if (!r.ok) throw new Error(`HTTP ${r.status}`);
@@ -798,11 +803,11 @@ async function cargarHoja(clave, hojaId, desdeMs) {
   }
 }
 async function cargar(clave, desdeMs) {
-  const meses = mesesEntre(desdeMs, Date.now()).filter(m => HOJAS[m]);
+  const archivos = new Set(mesesEntre(desdeMs, Date.now()).map(m => HOJAS[m]).filter(Boolean));
   errores[clave] = [];
-  for (const m of meses) {
-    try { await cargarHoja(clave, HOJAS[m], desdeMs); }
-    catch (e) { errores[clave].push(`${EQUIPOS[clave].nombre} ${m}: ${e.message}`); }
+  for (const id of archivos) {
+    try { await cargarHoja(clave, id, desdeMs); }
+    catch (e) { errores[clave].push(`${EQUIPOS[clave].nombre}: ${e.message}`); }
   }
 }
 async function asegurar(clave, horas) {    // carga lo que falte para cubrir "horas" hacia atrás (0 = desde el inicio)
@@ -823,7 +828,7 @@ const ordenadas = clave => [...datos[clave].values()].sort((a, b) => a.ms - b.ms
 function mostrarAvisos(idAviso, claves) {
   const avisos = [];
   const mesActual = isoChile(Date.now()).slice(0, 7);
-  if (!HOJAS[mesActual]) avisos.push(`Falta el ID de la hoja de <strong>${mesActual}</strong> en la configuración (HOJAS).`);
+  if (!HOJAS[mesActual] && !ES_ANTERIOR) avisos.push(`Falta el ID de la hoja de <strong>${mesActual}</strong> en la configuración (HOJAS).`);
   if (errorEquipos) avisos.push("No se pudo leer la lista de equipos: " + esc(errorEquipos));
   for (const c of claves) if (errores[c].length) avisos.push("No se pudo leer: " + esc(errores[c].join(" · ")));
   $(idAviso).innerHTML = avisos.join("<br>");
@@ -1361,6 +1366,7 @@ async function cargarReferencia() {
           let ms = Date.UTC(2000 + +d.slice(0, 2), +d.slice(2, 4) - 1, +d.slice(4, 6), +hm.slice(0, 2), +hm.slice(2, 4))
             - REF_UTC_OFFSET_H * 3600e3;
           if (REF_HORA_ES_FIN) ms -= 3600e3;
+          if (ms + 3600e3 <= INICIO_COMPARACION_UTC) continue;   // horas anteriores a este test
           referencia.set(ms, { v, estado });
         }
       } catch (e) { erroresRef.push(`${archivo}: ${e.message}`); }
@@ -1463,7 +1469,7 @@ function ventanaComp() {
     const hs = [...referencia.keys()];
     return { ini: Math.max(Math.min(...hs), INICIO_COMPARACION_UTC), fin: Math.max(...hs) + 3600e3 };
   }
-  const fin = Date.now() - MARGEN_LLEGADA_MIN * 60000;
+  const ahora = Date.now() - MARGEN_LLEGADA_MIN * 60000, fin = ES_ANTERIOR ? Math.min(ahora, INICIO_TEST_UTC) : ahora;
   const ini = Math.max(rangoComp ? fin - rangoComp * 3600e3 : 0, INICIO_COMPARACION_UTC);
   return { ini, fin };
 }
@@ -1549,6 +1555,8 @@ async function refrescarComp() {
   const { ini, fin } = ventanaComp();
   const f44 = ordenadas("hp44").filter(r => r.ms >= ini && r.ms <= fin);
   const f30 = ordenadas("hp30").filter(r => r.ms >= ini && r.ms <= fin);
+  $("otro-test").href = ES_ANTERIOR ? "./#comparar" : "?test=anterior#comparar";
+  $("otro-test").textContent = ES_ANTERIOR ? "Volver al test actual" : "Ver la prueba anterior (14 al 22 de diciembre)";
   $("ventana-comp").textContent = `Ventana: ${fmtHora.format(new Date(ini))} → ${fmtHora.format(new Date(fin))}`;
 
   pintarEstadoComp();
@@ -1670,7 +1678,7 @@ function pintarResumen(q44, q30, ac, pares, ini, fin) {
   if (t.n) items.push(`<span class="eti-res">Ambiente</span>temperatura con diferencia media ${(t.sesgo > 0 ? "+" : "") + f(t.sesgo, 2)} °C (r = ${f(t.r, 2)});
     humedad ${(h.sesgo > 0 ? "+" : "") + f(h.sesgo, 1)} % (r = ${f(h.r, 2)}). Una diferencia constante suele indicar calibración; si cambia con la hora, ubicación o calor interno del equipo.`);
   const alertas = [];
-  if (q30.cerosPM > 0.05) alertas.push(`HP30 tiene ${pct(q30.cerosPM, 0)} de PM2.5 en 0 (en el firmware antiguo suele significar "sin lectura").`);
+  if (q30.cerosPM > 0.05) alertas.push(`HP30 tiene ${pct(q30.cerosPM, 0)} de PM2.5 en 0 (son lecturas reales del sensor, que con aire limpio marca de menos y llega a 0).`);
   if (q44.cerosPM > 0.05) alertas.push(`HP44 tiene ${pct(q44.cerosPM, 0)} de PM2.5 en 0.`);
   if (q30.pegados > 0.05 || q44.pegados > 0.05) alertas.push(`Hay tramos con el valor pegado (HP44 ${pct(q44.pegados, 0)}, HP30 ${pct(q30.pegados, 0)}).`);
   if (q30.duplicados > 0) alertas.push(`HP30 mandó ${f(q30.duplicados)} veces dos filas en el mismo minuto (su envío no está alineado al reloj).`);
