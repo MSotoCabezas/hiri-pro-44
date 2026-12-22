@@ -575,7 +575,8 @@
 
 <footer>
   Fuente: hoja de Google «HIRI PRO 44 - Mediciones» (HP44 en la primera pestaña, media y mediana de cada minuto; HP30 en la
-  pestaña «HP30_ANTIGUO», una lectura instantánea por envío) y PM2.5 horario de la estación SINCA. Colores del mapa: índice de
+  pestaña «HP30_ANTIGUO», una lectura instantánea por envío; los demás, en la pestaña con su número, y aparecen aquí solos al
+  registrarlos con HIRI PRO Connect) y PM2.5 horario de la estación SINCA. Colores del mapa: índice de
   calidad del aire de la US EPA (puntos de corte de PM2.5 de 2024). La comparación usa promedios horarios con al menos 45 de 60
   minutos con dato, rotulados al fin de la hora. Hora de Chile.
 </footer>
@@ -604,6 +605,13 @@ const EQUIPOS = {
   hp29: { nombre: "HP29", serie: "HIRIPRO-29", color: "#8e44ad", pestana: "HP29", tipo: "minuto", envioMin: 15, cols: null },
 };
 EQUIPOS.hp29.cols = EQUIPOS.hp44.cols;
+EQUIPOS.hp29.id = "29";
+// Los demás equipos se agregan solos: la app HIRI PRO Connect los anota en la pestaña EQUIPOS de esta hoja, y la página
+// la revisa en cada actualización. Los datos de cada uno están en su pestaña HP<número>.
+const HOJA_EQUIPOS = "1UkMZR-fa1tvm1yXvDQWCZFLMsyE575j6MraSK2qdVmA";
+const COLORES_NUEVOS = ["#0f9d8a", "#d6336c", "#8a6d00", "#3b5bdb", "#a0522d", "#2b8a3e"];
+// La versión antigua (0.3.9.8) puesta con la app manda una lectura instantánea por minuto en las columnas "_media", sin medianas.
+const COLS_ANTIGUO = Object.fromEntries(Object.entries(EQUIPOS.hp44.cols).filter(([c]) => !/_(med|corr)$/.test(c)));
 // Grupos de sensores: Apps Script "HIRI PRO - Grupos y reportes" (cuenta msotocabezas), publicado como aplicación web.
 // Lee y guarda los grupos de la pestaña GRUPOS; el mismo script manda el reporte diario por correo.
 const GRUPOS_URL = "https://script.google.com/macros/s/AKfycbyNWHl8qxMINSu2kgYZKfoYnWK9YeptyLlZkQzMZl91FtAfZqUxCfB3u0WsWwvliVg7lg/exec";
@@ -704,6 +712,41 @@ function msDeGviz(v) {   // "Date(2026,11,12,16,46,0)" (fecha_utc está escrita 
   const m = /Date\((\d+),(\d+),(\d+)(?:,(\d+),(\d+),(\d+))?\)/.exec(v);
   return m ? Date.UTC(+m[1], +m[2], +m[3], +(m[4] || 0), +(m[5] || 0), +(m[6] || 0)) : NaN;
 }
+// Lee la lista de equipos registrados: agrega los nuevos y ajusta los que cambiaron de versión.
+let errorEquipos = "", equiposLeidos = 0;
+async function cargarEquipos() {
+  if (Date.now() - equiposLeidos < 20000) return;
+  let t;
+  try { t = await gviz(HOJA_EQUIPOS, "EQUIPOS", "select *"); }
+  catch (e) { errorEquipos = e.message; return; }
+  const col = n => t.cols.findIndex(c => (c.label || "").trim() === n), iId = col("id"), iV = col("version"), iA = col("actualizado");
+  if (iId < 0 || iV < 0 || col("mac") < 0) { errorEquipos = "la pestaña EQUIPOS no tiene los títulos esperados"; return; }
+  errorEquipos = ""; equiposLeidos = Date.now();
+  let nuevos = false;
+  for (const r of t.rows) {
+    const val = i => (i >= 0 && r.c[i] && r.c[i].v != null) ? String(r.c[i].v).trim() : "";
+    const id = val(iId), clave = "hp" + id;
+    if (!/^\d{1,6}$/.test(id) || clave === "hp30") continue;   // HP30 tiene su propia pestaña y formato
+    if (!EQUIPOS[clave]) {
+      EQUIPOS[clave] = { id, nombre: "HP" + id, serie: "HIRIPRO-" + id, color: COLORES_NUEVOS[id % COLORES_NUEVOS.length], pestana: "HP" + id, auto: true };
+      datos[clave] = new Map(); cargadoDesde[clave] = Infinity; errores[clave] = [];
+      nuevos = true;
+    }
+    const eq = EQUIPOS[clave], antiguo = val(iV).startsWith("0.3.9.8");
+    eq.tipo = antiguo ? "instantaneo" : "minuto"; eq.envioMin = antiguo ? 1 : 15; eq.cols = antiguo ? COLS_ANTIGUO : EQUIPOS.hp44.cols;
+    eq.registrado = r.c[iA] ? msDeRegistro(r.c[iA]) : NaN;
+  }
+  if (!nuevos) return;
+  semanaCargada = false;   // también hay que traer la semana del equipo nuevo
+  const h = location.hash.slice(1);
+  if (h !== vista && EQUIPOS[h]) cambiarVista();   // la app abrió la página en un equipo que recién aparece
+}
+function msDeRegistro(c) {   // hora de Chile, como fecha de Google o como texto "22/12/2026 12:07:08"
+  const d = msDeGviz(String(c.v)), m = /(\d+)\/(\d+)\/(\d+) (\d+):(\d+)/.exec(c.v);
+  const local = isNaN(d) && m ? Date.UTC(+m[3], m[2] - 1, +m[1], +m[4], +m[5]) : d;
+  return local + (Date.now() - Date.parse(isoChile(Date.now()).replace(" ", "T") + "Z"));
+}
+const filtroId = {};   // "hojaId|pestaña" -> condición con el número del equipo
 async function letrasDe(hojaId, eq) {
   const clave = hojaId + "|" + (eq.pestana || "");
   if (letras[clave]) return letras[clave];
@@ -714,13 +757,20 @@ async function letrasDe(hojaId, eq) {
   for (const [campo, titulo] of Object.entries(eq.cols)) if (porTitulo[titulo]) mapa[campo] = porTitulo[titulo];
   const falta = OBLIGATORIAS.filter(c => !mapa[c]);
   if (falta.length) throw new Error("faltan columnas " + falta.map(c => eq.cols[c]).join(", "));
+  // Si la pestaña aún no existe, Google responde con la primera (HP44): solo valen las filas con el número del equipo.
+  if (eq.id) {
+    const c = t.cols.find(c => (c.label || "").trim() === "id");
+    if (!c) throw new Error("falta la columna id");
+    filtroId[clave] = ` and ${c.id} = ${c.type === "number" ? +eq.id : `'${eq.id}'`}`;
+  }
   return (letras[clave] = mapa);
 }
 async function cargarHoja(clave, hojaId, desdeMs) {
   const eq = EQUIPOS[clave], L = await letrasDe(hojaId, eq);
   const campos = Object.keys(L);
-  const tq = `select ${campos.map(c => L[c]).join(",")} where ${L.fecha_utc} > datetime '${gvizFecha(desdeMs)}' order by ${L.fecha_utc}`;
+  const tq = `select ${campos.map(c => L[c]).join(",")} where ${L.fecha_utc} > datetime '${gvizFecha(desdeMs)}'${eq.id ? filtroId[hojaId + "|" + eq.pestana] : ""} order by ${L.fecha_utc}`;
   const t = await gviz(hojaId, eq.pestana, tq);
+  if (eq.id && !t.rows.length) delete letras[hojaId + "|" + eq.pestana];   // quizá la pestaña aún no existe: se revisa de nuevo
   for (const r of t.rows) {
     const c = r.c, iF = campos.indexOf("fecha_utc");
     if (!c[iF] || !c[iF].v) continue;
@@ -762,6 +812,7 @@ function mostrarAvisos(idAviso, claves) {
   const avisos = [];
   const mesActual = isoChile(Date.now()).slice(0, 7);
   if (!HOJAS[mesActual]) avisos.push(`Falta el ID de la hoja de <strong>${mesActual}</strong> en la configuración (HOJAS).`);
+  if (errorEquipos) avisos.push("No se pudo leer la lista de equipos: " + esc(errorEquipos));
   for (const c of claves) if (errores[c].length) avisos.push("No se pudo leer: " + esc(errores[c].join(" · ")));
   $(idAviso).innerHTML = avisos.join("<br>");
   $(idAviso).style.display = avisos.length ? "block" : "none";
@@ -807,7 +858,8 @@ const posValida = r => r && r.lat != null && r.lon != null && !(r.lat === 0 && r
   && Math.abs(r.lat) <= 90 && Math.abs(r.lon) <= 180;
 
 function estadoDe(ultima, clave) {
-  if (!ultima) return { color: "#9aa0a6", texto: "Sin datos" };
+  if (!ultima) return Date.now() - EQUIPOS[clave].registrado < 864e5
+    ? { color: "#3b82f6", texto: "Conectado · esperando su primer dato" } : { color: "#9aa0a6", texto: "Sin datos" };
   const min = (Date.now() - ultima.ms) / 60000;
   let color = "#2ca25f", t = "En línea";
   if (min > HORAS_INACTIVO * 60) { color = "#d73027"; t = "Inactivo"; }
@@ -1083,7 +1135,8 @@ function llenarDialogo(nombre) {
   $("dlg-cual").innerHTML = `<option value="">Nuevo grupo</option>` + grupos.map(x => `<option value="${esc(x.grupo)}">${esc(x.grupo)}</option>`).join("");
   $("dlg-cual").value = g ? g.grupo : "";
   $("dlg-nombre").value = g ? g.grupo : "";
-  $("dlg-sens").innerHTML = Object.entries(EQUIPOS).map(([c, e]) =>
+  // Los que agrega la app no se ofrecen aquí todavía: el script de grupos y del reporte solo conoce HP44, HP30 y HP29.
+  $("dlg-sens").innerHTML = Object.entries(EQUIPOS).filter(([, e]) => !e.auto).map(([c, e]) =>
     `<label><input type="checkbox" value="${c}" ${g && g.equipos.includes(c) ? "checked" : ""}> ${esc(e.nombre)}</label>`).join("");
   $("dlg-borrar").disabled = !g;
   $("dlg-msg").textContent = ""; $("dlg-msg").className = "";
@@ -1175,6 +1228,7 @@ function pintarVivo() {
   }
 }
 async function refrescarVivo() {
+  await cargarEquipos();
   const claves = Object.keys(EQUIPOS), carga = h => Promise.all(claves.map(c =>
     asegurar(c, h).catch(e => { errores[c].push(e.message); })));
   await carga(Math.max(rangoH, 24));
@@ -1860,8 +1914,9 @@ window.addEventListener("resize", () => {   // al girar el teléfono, la tarjeta
   if ((anchoPrevio <= 900) !== (innerWidth <= 900) && vista !== "comparar") { centrado = false; pintarVivo(); }
   anchoPrevio = innerWidth;
 });
-cambiarVista();
-cargarGrupos();
+// Primero la lista de equipos, para poder abrir directo uno registrado con la app (si tarda, la página parte igual).
+Promise.race([cargarEquipos(), new Promise(r => setTimeout(r, 4000))]).finally(() => { cambiarVista(); cargarGrupos(); });
+document.addEventListener("visibilitychange", () => { if (!document.hidden) refrescar(); });   // al volver a la pestaña, al día
 setInterval(refrescar, REFRESCO_MS);
 setInterval(() => { if (vista !== "comparar") pintarEstado(vista); else pintarEstadoComp(); }, 15000);
 </script>
